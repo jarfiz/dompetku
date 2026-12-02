@@ -1,0 +1,44 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { WalletList } from "@/components/wallets/wallet-list";
+import { getUserWallets } from "@/lib/queries/wallets";
+import { requireSession } from "@/lib/session";
+
+async function WalletsContent() {
+  const session = await requireSession();
+  const wallets = await getUserWallets(session.user.id);
+  return <WalletList wallets={wallets} />;
+}
+
+function WalletsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Skeleton className="h-20 rounded-xl" />
+        <Skeleton className="h-20 rounded-xl" />
+        <Skeleton className="h-20 rounded-xl" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Skeleton className="h-36 rounded-xl" />
+        <Skeleton className="h-36 rounded-xl" />
+        <Skeleton className="h-36 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
+export default function WalletsPage() {
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Wallets</h1>
+        <p className="text-sm text-muted-foreground">
+          Manage your physical cash, bank accounts, and e-wallets.
+        </p>
+      </div>
+      <Suspense fallback={<WalletsSkeleton />}>
+        <WalletsContent />
+      </Suspense>
+    </div>
+  );
+}
