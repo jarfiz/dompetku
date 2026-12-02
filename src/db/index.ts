@@ -1,5 +1,6 @@
 import { Pool } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
+import * as schema from "./schema";
 
 const connectionString =
   process.env.DATABASE_URL ||
@@ -19,5 +20,5 @@ if (process.env.NODE_ENV !== "production") {
   globalForDb.neonPool = pool;
 }
 
-export const db = drizzle(pool);
+export const db = drizzle(pool, { schema });
 export { pool };
