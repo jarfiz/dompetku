@@ -1,26 +1,25 @@
 import { Suspense } from "react";
 import { RecentActivityTable } from "@/components/transactions/recent-activity-table";
+import { TransactionFiltersBar } from "@/components/transactions/transaction-filters-bar";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { TransactionType } from "@/db/schema";
+import { parseTransactionFilters } from "@/lib/filters/transactions";
+import { getUserCategories } from "@/lib/queries/categories";
 import { getPaginatedTransactions } from "@/lib/queries/transactions";
+import { getUserWallets } from "@/lib/queries/wallets";
 import { requireSession } from "@/lib/session";
 
 type SearchParamsPromise = Promise<{
   page?: string;
   type?: string;
+  walletId?: string;
+  categoryId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  minAmount?: string;
+  maxAmount?: string;
+  q?: string;
+  sort?: string;
 }>;
-
-function parseTypeFilter(raw?: string): TransactionType | "ALL" {
-  if (raw === "INCOME" || raw === "EXPENSE" || raw === "TRANSFER") {
-    return raw;
-  }
-  return "ALL";
-}
-
-function parsePageNumber(raw?: string): number {
-  const num = Number.parseInt(raw ?? "1", 10);
-  return Number.isFinite(num) && num >= 1 ? num : 1;
-}
 
 async function TransactionsContent({
   searchParams,
@@ -32,28 +31,54 @@ async function TransactionsContent({
     searchParams,
   ]);
 
-  const activeType = parseTypeFilter(resolvedParams.type);
-  const page = parsePageNumber(resolvedParams.page);
+  const filters = parseTransactionFilters(resolvedParams);
 
-  const data = await getPaginatedTransactions(session.user.id, {
-    page,
-    pageSize: 12,
-    type: activeType,
-  });
+  const [data, wallets, categories] = await Promise.all([
+    getPaginatedTransactions(session.user.id, {
+      ...filters,
+      pageSize: 12,
+    }),
+    getUserWallets(session.user.id),
+    getUserCategories(session.user.id),
+  ]);
 
   return (
-    <RecentActivityTable
-      data={data}
-      basePath="/transactions"
-      activeType={activeType}
-      title="Transaction History"
-      description="Chronological log of all income, expenses, and inter-wallet transfers."
-    />
+    <div className="space-y-4">
+      <TransactionFiltersBar
+        filters={filters}
+        wallets={wallets}
+        categories={categories}
+        summary={data.summary}
+        totalCount={data.totalCount}
+      />
+
+      <RecentActivityTable
+        data={data}
+        basePath="/transactions"
+        activeType={filters.type}
+        filters={filters}
+        showFilters={false}
+        showExport={true}
+        title="Transaction History"
+        description="Chronological log matching your selected filters."
+      />
+    </div>
   );
 }
 
 function TransactionsSkeleton() {
-  return <Skeleton className="h-96 w-full rounded-xl" />;
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-44 w-full rounded-xl" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+        <Skeleton className="h-16 rounded-xl" />
+      </div>
+      <Skeleton className="h-96 w-full rounded-xl" />
+    </div>
+  );
 }
 
 export default function TransactionsPage({
@@ -66,7 +91,8 @@ export default function TransactionsPage({
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Transactions</h1>
         <p className="text-sm text-muted-foreground">
-          Review, filter, edit, or delete your recorded financial activity.
+          Filter by wallet, category, date range, amount, or keyword to inspect
+          your financial activity.
         </p>
       </div>
       <Suspense fallback={<TransactionsSkeleton />}>

@@ -18,6 +18,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TransactionType } from "@/db/schema";
+import {
+  buildTransactionFilterParams,
+  type TransactionFilters,
+} from "@/lib/filters/transactions";
 
 export type ExportScope = "all" | "transactions" | "wallets" | "categories";
 
@@ -25,6 +29,7 @@ interface ExportExcelButtonProps {
   variant?: "dropdown" | "single";
   scope?: ExportScope;
   transactionType?: TransactionType | "ALL";
+  transactionFilters?: Partial<TransactionFilters>;
   label?: string;
   size?: "sm" | "default";
 }
@@ -42,6 +47,7 @@ export function ExportExcelButton({
   variant = "single",
   scope = "all",
   transactionType = "ALL",
+  transactionFilters,
   label = "Export Excel",
   size = "sm",
 }: ExportExcelButtonProps) {
@@ -59,10 +65,14 @@ export function ExportExcelButton({
     setDownloadingScope(targetScope);
 
     try {
-      const params = new URLSearchParams({ scope: targetScope });
-      if (targetScope === "transactions" && txType !== "ALL") {
-        params.set("type", txType);
-      }
+      const params =
+        targetScope === "transactions"
+          ? buildTransactionFilterParams(
+              transactionFilters ?? { type: txType },
+              { page: 1 }
+            )
+          : new URLSearchParams();
+      params.set("scope", targetScope);
 
       const response = await fetch(`/api/export/excel?${params.toString()}`, {
         method: "GET",

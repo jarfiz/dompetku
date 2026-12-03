@@ -45,6 +45,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { TransactionType } from "@/db/schema";
+import {
+  buildTransactionFilterHref,
+  type TransactionFilters,
+} from "@/lib/filters/transactions";
 import { formatDate, formatIDR } from "@/lib/format";
 import type {
   PaginatedTransactions,
@@ -59,9 +63,11 @@ interface RecentActivityTableProps {
   data: PaginatedTransactions;
   basePath: string;
   activeType: FilterType;
+  filters?: Partial<TransactionFilters>;
   title?: string;
   description?: string;
   showFilters?: boolean;
+  showExport?: boolean;
   viewAllHref?: string;
 }
 
@@ -71,18 +77,6 @@ const FILTER_OPTIONS: { value: FilterType; label: string }[] = [
   { value: "INCOME", label: "Income" },
   { value: "TRANSFER", label: "Transfer" },
 ];
-
-function buildHref(basePath: string, page: number, type: FilterType): string {
-  const params = new URLSearchParams();
-  if (type !== "ALL") {
-    params.set("type", type);
-  }
-  if (page > 1) {
-    params.set("page", String(page));
-  }
-  const qs = params.toString();
-  return qs ? `${basePath}?${qs}` : basePath;
-}
 
 function getAmountStyle(type: TransactionType) {
   if (type === "INCOME") {
@@ -113,13 +107,18 @@ export function RecentActivityTable({
   data,
   basePath,
   activeType,
+  filters,
   title = "Recent Activity",
   description,
   showFilters = true,
+  showExport = true,
   viewAllHref,
 }: RecentActivityTableProps) {
   const router = useRouter();
   const { openTransactionModal } = useUIStore();
+  const effectiveFilters: Partial<TransactionFilters> = filters ?? {
+    type: activeType,
+  };
   const [deletingTx, setDeletingTx] = useState<TransactionListItem | null>(
     null
   );
@@ -173,7 +172,10 @@ export function RecentActivityTable({
                 return (
                   <Link
                     key={opt.value}
-                    href={buildHref(basePath, 1, opt.value)}
+                    href={buildTransactionFilterHref(basePath, effectiveFilters, {
+                      page: 1,
+                      type: opt.value,
+                    })}
                     className={cn(
                       "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       active
@@ -188,11 +190,12 @@ export function RecentActivityTable({
             </div>
           )}
 
-          {showFilters && (
+          {showExport && (
             <ExportExcelButton
               variant="single"
               scope="transactions"
               transactionType={activeType}
+              transactionFilters={effectiveFilters}
               label="Export .xlsx"
             />
           )}
@@ -369,7 +372,9 @@ export function RecentActivityTable({
                 {data.page > 1 ? (
                   <Button variant="outline" size="sm" asChild>
                     <Link
-                      href={buildHref(basePath, data.page - 1, activeType)}
+                      href={buildTransactionFilterHref(basePath, effectiveFilters, {
+                        page: data.page - 1,
+                      })}
                       className="gap-1"
                     >
                       <ChevronLeft className="size-3.5" />
@@ -386,7 +391,9 @@ export function RecentActivityTable({
                 {data.page < data.totalPages ? (
                   <Button variant="outline" size="sm" asChild>
                     <Link
-                      href={buildHref(basePath, data.page + 1, activeType)}
+                      href={buildTransactionFilterHref(basePath, effectiveFilters, {
+                        page: data.page + 1,
+                      })}
                       className="gap-1"
                     >
                       Next
