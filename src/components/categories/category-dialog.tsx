@@ -128,7 +128,7 @@ export function CategoryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? "Edit Category" : "Add Category"}
@@ -222,7 +222,7 @@ export function CategoryDialog({
                 {...register("icon")}
               />
             </div>
-            <div className="grid grid-cols-8 gap-1.5">
+            <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
               {EMOJI_PRESETS.map((emoji) => (
                 <button
                   key={emoji}

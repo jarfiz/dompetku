@@ -220,7 +220,7 @@ export function TransactionDialog({
         if (!open) closeTransactionModal();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {isEditing ? "Edit Transaction" : "New Transaction"}

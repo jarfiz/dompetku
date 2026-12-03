@@ -3,7 +3,6 @@
 import {
   ArrowLeftRight,
   LayoutDashboard,
-  Menu,
   Plus,
   Tags,
   Wallet,
@@ -12,40 +11,45 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/wallets", label: "Wallets", icon: Wallet },
-  { href: "/categories", label: "Categories", icon: Tags },
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+  { href: "/", label: "Overview", mobileLabel: "Home", icon: LayoutDashboard },
+  { href: "/wallets", label: "Wallets", mobileLabel: "Wallets", icon: Wallet },
+  {
+    href: "/categories",
+    label: "Categories",
+    mobileLabel: "Categories",
+    icon: Tags,
+  },
+  {
+    href: "/transactions",
+    label: "Transactions",
+    mobileLabel: "History",
+    icon: ArrowLeftRight,
+  },
 ];
 
-function SidebarLinks({ onNavigate }: { onNavigate?: () => void }) {
+function isNavItemActive(pathname: string, href: string): boolean {
+  return href === "/"
+    ? pathname === "/"
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function SidebarLinks() {
   const pathname = usePathname();
 
   return (
     <nav className="flex flex-col gap-1 px-3 py-4">
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        const isActive =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const isActive = isNavItemActive(pathname, item.href);
 
         return (
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
               isActive
@@ -80,6 +84,73 @@ function BrandHeader() {
   );
 }
 
+function MobileBottomNav({ onAddClick }: { onAddClick: () => void }) {
+  const pathname = usePathname();
+  const leftItems = NAV_ITEMS.slice(0, 2);
+  const rightItems = NAV_ITEMS.slice(2);
+
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <div className="grid h-16 grid-cols-5 items-center px-1">
+        {leftItems.map((item) => {
+          const Icon = item.icon;
+          const active = isNavItemActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors",
+                active
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className={cn("size-5", active && "stroke-[2.25]")} />
+              <span className="leading-none">{item.mobileLabel}</span>
+            </Link>
+          );
+        })}
+
+        {/* Raised Quick Add Transaction Action */}
+        <div className="flex items-center justify-center">
+          <button
+            type="button"
+            aria-label="Add transaction"
+            onClick={onAddClick}
+            className="flex size-11 -translate-y-2 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md ring-4 ring-background transition-transform active:scale-95"
+          >
+            <Plus className="size-5 stroke-[2.5]" />
+          </button>
+        </div>
+
+        {rightItems.map((item) => {
+          const Icon = item.icon;
+          const active = isNavItemActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors",
+                active
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Icon className={cn("size-5", active && "stroke-[2.25]")} />
+              <span className="leading-none">{item.mobileLabel}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
 export function AppShell({
   userSlot,
   transactionDialogSlot,
@@ -89,8 +160,7 @@ export function AppShell({
   transactionDialogSlot?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { isMobileNavOpen, setMobileNavOpen, openTransactionModal } =
-    useUIStore();
+  const openTransactionModal = useUIStore((s) => s.openTransactionModal);
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -116,62 +186,37 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur-xs sm:px-6">
-          <div className="flex items-center gap-3">
-            <Sheet open={isMobileNavOpen} onOpenChange={setMobileNavOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="md:hidden"
-                  aria-label="Open navigation menu"
-                >
-                  <Menu className="size-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0">
-                <SheetHeader className="border-b border-border p-0">
-                  <SheetTitle className="sr-only">Navigation</SheetTitle>
-                  <BrandHeader />
-                </SheetHeader>
-                <SidebarLinks onNavigate={() => setMobileNavOpen(false)} />
-                <div className="mt-auto border-t border-border p-4">
-                  <Button
-                    className="w-full gap-2"
-                    onClick={() => {
-                      setMobileNavOpen(false);
-                      openTransactionModal();
-                    }}
-                  >
-                    <Plus className="size-4" />
-                    Add Transaction
-                  </Button>
-                </div>
-              </SheetContent>
-            </Sheet>
-            <span className="text-sm font-semibold tracking-tight md:hidden">
-              DompetKu
-            </span>
+          <div className="flex items-center gap-2.5">
+            <Link href="/" className="flex items-center gap-2 md:hidden">
+              <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+                <Wallet className="size-3.5" />
+              </div>
+              <span className="text-sm font-semibold tracking-tight">
+                DompetKu
+              </span>
+            </Link>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <ExportExcelButton variant="dropdown" />
             <Button
               size="sm"
-              className="gap-1.5"
+              className="hidden gap-1.5 md:inline-flex"
               onClick={() => openTransactionModal()}
             >
               <Plus className="size-4" />
-              <span className="hidden sm:inline">Add Transaction</span>
-              <span className="sm:hidden">Add</span>
+              <span>Add Transaction</span>
             </Button>
             {userSlot}
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="flex-1 px-3.5 pt-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8">
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>
+
+      <MobileBottomNav onAddClick={() => openTransactionModal()} />
 
       {transactionDialogSlot}
     </div>
