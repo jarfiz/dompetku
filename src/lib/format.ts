@@ -77,6 +77,25 @@ export function formatUSDFromIDR(
   return `≈ ${formatUSD(usd)} USD`;
 }
 
+export function formatIDRFromUSD(
+  usdValue: string | number | null | undefined,
+  idrPerUsd = DEFAULT_IDR_PER_USD
+): string {
+  const safeRate =
+    Number.isFinite(idrPerUsd) && idrPerUsd > 0
+      ? idrPerUsd
+      : DEFAULT_IDR_PER_USD;
+  const idr = toNumber(usdValue) * safeRate;
+  return `≈ ${formatIDR(idr)}`;
+}
+
+export function formatWalletBalance(
+  value: string | number | null | undefined,
+  currency: "IDR" | "USD"
+): string {
+  return currency === "USD" ? formatUSD(toNumber(value)) : formatIDR(value);
+}
+
 export function formatCompactIDR(value: number): string {
   if (value === 0) return "Rp 0";
   return `Rp ${compactIdrFormatter.format(value)}`;

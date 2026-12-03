@@ -38,6 +38,8 @@ import type { Wallet, WalletType } from "@/db/schema";
 import {
   DEFAULT_IDR_PER_USD,
   formatIDR,
+  formatIDRFromUSD,
+  formatUSD,
   formatUSDFromIDR,
   toNumber,
 } from "@/lib/format";
@@ -92,7 +94,8 @@ export function WalletList({
     let cash = 0;
     let digital = 0;
     for (const w of wallets) {
-      const bal = toNumber(w.balance);
+      const rawBal = toNumber(w.balance);
+      const bal = w.currency === "USD" ? rawBal * idrPerUsd : rawBal;
       total += bal;
       if (w.type === "CASH") {
         cash += bal;
@@ -101,7 +104,7 @@ export function WalletList({
       }
     }
     return { totalBalance: total, cashTotal: cash, digitalTotal: digital };
-  }, [wallets]);
+  }, [wallets, idrPerUsd]);
 
   const handleCreate = () => {
     setEditingWallet(null);
@@ -230,12 +233,22 @@ export function WalletList({
                       <CardTitle className="truncate text-base font-semibold">
                         {wallet.name}
                       </CardTitle>
-                      <Badge
-                        variant="outline"
-                        className={`mt-1 text-[11px] font-medium ${meta.badgeClass}`}
-                      >
-                        {meta.label}
-                      </Badge>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={`text-[11px] font-medium ${meta.badgeClass}`}
+                        >
+                          {meta.label}
+                        </Badge>
+                        {wallet.currency === "USD" && (
+                          <Badge
+                            variant="secondary"
+                            className="px-1.5 py-0 text-[10px] font-semibold"
+                          >
+                            USD
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -262,10 +275,14 @@ export function WalletList({
                 <CardContent>
                   <p className="text-xs text-muted-foreground">Current Balance</p>
                   <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">
-                    {formatIDR(wallet.balance)}
+                    {wallet.currency === "USD"
+                      ? formatUSD(toNumber(wallet.balance))
+                      : formatIDR(wallet.balance)}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                    {formatUSDFromIDR(wallet.balance, idrPerUsd)}
+                    {wallet.currency === "USD"
+                      ? formatIDRFromUSD(wallet.balance, idrPerUsd)
+                      : formatUSDFromIDR(wallet.balance, idrPerUsd)}
                   </p>
                 </CardContent>
               </Card>
@@ -278,6 +295,7 @@ export function WalletList({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         wallet={editingWallet}
+        idrPerUsd={idrPerUsd}
       />
 
       <AlertDialog

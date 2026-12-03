@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Banknote, Landmark, Loader2, Smartphone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { createWallet, updateWallet } from "@/actions/wallets";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Wallet, WalletType } from "@/db/schema";
+import type { Currency, Wallet, WalletType } from "@/db/schema";
+import { DEFAULT_IDR_PER_USD, formatIDRFromUSD } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { CURRENCIES } from "@/lib/validations/transaction";
 import {
   type WalletFormInput,
   walletFormSchema,
@@ -35,6 +38,7 @@ interface WalletDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   wallet?: Wallet | null;
+  idrPerUsd?: number;
 }
 
 const LIQUIDITY_OPTIONS: {
@@ -58,7 +62,7 @@ const LIQUIDITY_OPTIONS: {
   {
     value: "E_WALLET",
     label: "E-Wallet",
-    description: "DANA, OVO, GoPay, ShopeePay",
+    description: "PayPal, DANA, OVO, GoPay",
     icon: Smartphone,
   },
 ];
@@ -67,6 +71,7 @@ export function WalletDialog({
   open,
   onOpenChange,
   wallet,
+  idrPerUsd = DEFAULT_IDR_PER_USD,
 }: WalletDialogProps) {
   const router = useRouter();
   const isEditing = Boolean(wallet);
@@ -76,30 +81,37 @@ export function WalletDialog({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<WalletFormInput>({
     resolver: zodResolver(walletFormSchema),
     defaultValues: {
       name: "",
       type: "BANK",
+      currency: "IDR",
       balance: "0",
     },
   });
+
+  const watchedCurrency = useWatch({ control, name: "currency" });
+  const watchedBalance = useWatch({ control, name: "balance" });
 
   useEffect(() => {
     if (open) {
       reset({
         name: wallet?.name ?? "",
         type: wallet?.type ?? "BANK",
+        currency: wallet?.currency ?? "IDR",
         balance: wallet ? String(Number(wallet.balance)) : "0",
       });
     }
   }, [open, wallet, reset]);
 
   const onSubmit = async (values: WalletFormInput) => {
-    const result = isEditing && wallet
-      ? await updateWallet(wallet.id, values)
-      : await createWallet(values);
+    const result =
+      isEditing && wallet
+        ? await updateWallet(wallet.id, values)
+        : await createWallet(values);
 
     if (!result.success) {
       toast.error(result.error);
@@ -121,7 +133,7 @@ export function WalletDialog({
           <DialogDescription>
             {isEditing
               ? "Update your wallet details or adjust its current balance."
-              : "Add a real-world funding source and enter its current balance."}
+              : "Add a real-world funding source and choose its currency."}
           </DialogDescription>
         </DialogHeader>
 
@@ -130,7 +142,7 @@ export function WalletDialog({
             <Label htmlFor="wallet-name">Wallet Name</Label>
             <Input
               id="wallet-name"
-              placeholder="e.g., BCA Main, DANA, Physical Cash"
+              placeholder="e.g., PayPal, BCA Main, Physical Cash"
               aria-invalid={Boolean(errors.name)}
               {...register("name")}
             />
@@ -171,21 +183,57 @@ export function WalletDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="wallet-balance">
-              {isEditing ? "Current Balance (IDR)" : "Initial Balance (IDR)"}
-            </Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="wallet-balance">
+                {isEditing
+                  ? `Current Balance (${watchedCurrency})`
+                  : `Initial Balance (${watchedCurrency})`}
+              </Label>
+              <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+                {CURRENCIES.map((curr: Currency) => {
+                  const active = watchedCurrency === curr;
+                  return (
+                    <button
+                      key={curr}
+                      type="button"
+                      onClick={() =>
+                        setValue("currency", curr, { shouldValidate: true })
+                      }
+                      className={cn(
+                        "rounded px-2 py-0.5 text-[11px] font-semibold transition-colors",
+                        active
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {curr}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <Input
               id="wallet-balance"
               type="number"
               step="any"
               min="0"
-              placeholder="0"
+              placeholder={watchedCurrency === "USD" ? "0.00" : "0"}
               aria-invalid={Boolean(errors.balance)}
               {...register("balance")}
             />
+            {watchedCurrency === "USD" && (
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                {formatIDRFromUSD(watchedBalance, idrPerUsd)} at current rate
+              </p>
+            )}
             {errors.balance && (
               <p className="text-xs text-destructive">
                 {errors.balance.message}
+              </p>
+            )}
+            {errors.currency && (
+              <p className="text-xs text-destructive">
+                {errors.currency.message}
               </p>
             )}
           </div>

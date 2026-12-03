@@ -36,6 +36,8 @@ import type { Category, Currency, TransactionType, Wallet } from "@/db/schema";
 import {
   DEFAULT_IDR_PER_USD,
   formatIDR,
+  formatUSD,
+  formatWalletBalance,
   toDateInputValue,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -130,14 +132,36 @@ export function TransactionDialog({
   const filteredCategories = categories.filter((c) => c.type === watchedType);
   const destinationWallets = wallets.filter((w) => w.id !== watchedWalletId);
 
-  const convertedIdrPreview = (() => {
-    if (watchedCurrency !== "USD") return null;
-    const usd = Number(watchedAmount);
+  const selectedSourceWallet = wallets.find((w) => w.id === watchedWalletId);
+  const selectedDestWallet =
+    watchedType === "TRANSFER"
+      ? wallets.find((w) => w.id === watchedToWalletId)
+      : undefined;
+
+  const involvesUsd =
+    watchedCurrency === "USD" ||
+    selectedSourceWallet?.currency === "USD" ||
+    selectedDestWallet?.currency === "USD";
+
+  const conversionSummary = (() => {
+    const rawAmount = Number(watchedAmount);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) return null;
+
     const rate = Number(watchedExchangeRate);
-    if (!Number.isFinite(usd) || usd <= 0 || !Number.isFinite(rate) || rate <= 0) {
-      return null;
-    }
-    return usd * rate;
+    if (involvesUsd && (!Number.isFinite(rate) || rate <= 0)) return null;
+
+    const idrAmount = watchedCurrency === "USD" ? rawAmount * rate : rawAmount;
+    const usdAmount =
+      watchedCurrency === "USD" ? rawAmount : rawAmount / rate;
+
+    return {
+      idrAmount,
+      usdAmount,
+      sourceWalletAmount:
+        selectedSourceWallet?.currency === "USD" ? usdAmount : idrAmount,
+      destWalletAmount:
+        selectedDestWallet?.currency === "USD" ? usdAmount : idrAmount,
+    };
   })();
 
   useEffect(() => {
@@ -166,14 +190,15 @@ export function TransactionDialog({
       return;
     }
 
-    const firstWalletId = wallets[0]?.id ?? "";
+    const firstWallet = wallets[0];
+    const firstWalletId = firstWallet?.id ?? "";
     const matchingCategories = categories.filter(
       (c) => c.type === defaultTransactionType
     );
 
     reset({
       type: defaultTransactionType,
-      currency: "IDR",
+      currency: firstWallet?.currency ?? "IDR",
       amount: "",
       exchangeRate: defaultRateStr,
       walletId: firstWalletId,
@@ -228,7 +253,7 @@ export function TransactionDialog({
   const onSubmit = async (values: TransactionFormInput) => {
     const payload: TransactionFormInput = {
       ...values,
-      exchangeRate: values.currency === "USD" ? values.exchangeRate : null,
+      exchangeRate: involvesUsd ? values.exchangeRate : null,
       toWalletId: values.type === "TRANSFER" ? values.toWalletId : null,
       categoryId: values.type === "TRANSFER" ? null : values.categoryId,
     };
@@ -371,8 +396,8 @@ export function TransactionDialog({
               </div>
             </div>
 
-            {/* USD Exchange Rate & Live IDR Preview */}
-            {watchedCurrency === "USD" && (
+            {/* USD Exchange Rate & Live Conversion Preview */}
+            {involvesUsd && (
               <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
                   <div className="space-y-1">
@@ -394,12 +419,24 @@ export function TransactionDialog({
                   </div>
                   <div className="rounded-md border border-border/70 bg-background px-3 py-1.5">
                     <p className="text-[11px] text-muted-foreground">
-                      Converted to wallet
+                      {watchedType === "TRANSFER"
+                        ? "Wallet conversion"
+                        : selectedSourceWallet?.currency === "USD" &&
+                            watchedCurrency === "IDR"
+                          ? "Wallet impact (USD)"
+                          : "IDR equivalent"}
                     </p>
                     <p className="text-sm font-semibold text-foreground tabular-nums">
-                      {convertedIdrPreview !== null
-                        ? formatIDR(convertedIdrPreview)
-                        : "Rp —"}
+                      {!conversionSummary
+                        ? "—"
+                        : watchedType === "TRANSFER" &&
+                            selectedSourceWallet &&
+                            selectedDestWallet
+                          ? `${formatWalletBalance(conversionSummary.sourceWalletAmount, selectedSourceWallet.currency)} → ${formatWalletBalance(conversionSummary.destWalletAmount, selectedDestWallet.currency)}`
+                          : selectedSourceWallet?.currency === "USD" &&
+                              watchedCurrency === "IDR"
+                            ? formatUSD(conversionSummary.sourceWalletAmount)
+                            : formatIDR(conversionSummary.idrAmount)}
                     </p>
                   </div>
                 </div>
@@ -425,6 +462,10 @@ export function TransactionDialog({
                       value={field.value}
                       onValueChange={(val) => {
                         field.onChange(val);
+                        const chosen = wallets.find((w) => w.id === val);
+                        if (!isEditing && !watchedAmount && chosen) {
+                          handleCurrencyChange(chosen.currency);
+                        }
                         if (watchedType === "TRANSFER" && watchedToWalletId === val) {
                           const nextDest =
                             wallets.find((w) => w.id !== val)?.id ?? null;
@@ -439,7 +480,12 @@ export function TransactionDialog({
                         {wallets.map((wallet) => (
                           <SelectItem key={wallet.id} value={wallet.id}>
                             <span className="truncate">
-                              {wallet.name} ({formatIDR(wallet.balance)})
+                              {wallet.name} (
+                              {formatWalletBalance(
+                                wallet.balance,
+                                wallet.currency
+                              )}
+                              )
                             </span>
                           </SelectItem>
                         ))}
@@ -484,7 +530,12 @@ export function TransactionDialog({
                             {destinationWallets.map((wallet) => (
                               <SelectItem key={wallet.id} value={wallet.id}>
                                 <span className="truncate">
-                                  {wallet.name} ({formatIDR(wallet.balance)})
+                                  {wallet.name} (
+                                  {formatWalletBalance(
+                                    wallet.balance,
+                                    wallet.currency
+                                  )}
+                                  )
                                 </span>
                               </SelectItem>
                             ))}

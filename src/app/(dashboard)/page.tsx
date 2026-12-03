@@ -15,7 +15,13 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { TransactionType, WalletType } from "@/db/schema";
-import { formatIDR, formatUSDFromIDR } from "@/lib/format";
+import {
+  formatIDR,
+  formatIDRFromUSD,
+  formatUSD,
+  formatUSDFromIDR,
+  toNumber,
+} from "@/lib/format";
 import {
   getDashboardSummary,
   getMonthlyCashFlow,
@@ -138,20 +144,34 @@ async function DashboardContent({
                           <p className="truncate text-sm font-medium">
                             {w.name}
                           </p>
-                          <Badge
-                            variant="secondary"
-                            className="mt-0.5 px-1.5 py-0 text-[10px]"
-                          >
-                            {meta.label}
-                          </Badge>
+                          <div className="mt-0.5 flex items-center gap-1">
+                            <Badge
+                              variant="secondary"
+                              className="px-1.5 py-0 text-[10px]"
+                            >
+                              {meta.label}
+                            </Badge>
+                            {w.currency === "USD" && (
+                              <Badge
+                                variant="outline"
+                                className="px-1.5 py-0 text-[10px] font-semibold"
+                              >
+                                USD
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
                         <span className="block text-sm font-semibold tabular-nums">
-                          {formatIDR(w.balance)}
+                          {w.currency === "USD"
+                            ? formatUSD(toNumber(w.balance))
+                            : formatIDR(w.balance)}
                         </span>
                         <span className="block text-[11px] text-muted-foreground tabular-nums">
-                          {formatUSDFromIDR(w.balance, idrPerUsd)}
+                          {w.currency === "USD"
+                            ? formatIDRFromUSD(w.balance, idrPerUsd)
+                            : formatUSDFromIDR(w.balance, idrPerUsd)}
                         </span>
                       </div>
                     </div>
