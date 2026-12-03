@@ -20,6 +20,7 @@ import {
   getDashboardSummary,
   getMonthlyCashFlow,
 } from "@/lib/queries/analytics";
+import { getUsdIdrRate } from "@/lib/queries/exchange-rate";
 import { getPaginatedTransactions } from "@/lib/queries/transactions";
 import { getUserWallets } from "@/lib/queries/wallets";
 import { requireSession } from "@/lib/session";
@@ -75,22 +76,24 @@ async function DashboardContent({
   const activeType = parseTypeFilter(resolvedParams.type);
   const page = parsePageNumber(resolvedParams.page);
 
-  const [summary, cashFlow, wallets, recentTransactions] = await Promise.all([
-    getDashboardSummary(session.user.id),
-    getMonthlyCashFlow(session.user.id, 6),
-    getUserWallets(session.user.id),
-    getPaginatedTransactions(session.user.id, {
-      page,
-      pageSize: 8,
-      type: activeType,
-    }),
-  ]);
+  const [summary, cashFlow, wallets, recentTransactions, idrPerUsd] =
+    await Promise.all([
+      getDashboardSummary(session.user.id),
+      getMonthlyCashFlow(session.user.id, 6),
+      getUserWallets(session.user.id),
+      getPaginatedTransactions(session.user.id, {
+        page,
+        pageSize: 8,
+        type: activeType,
+      }),
+      getUsdIdrRate(),
+    ]);
 
   const topWallets = wallets.slice(0, 5);
 
   return (
     <div className="space-y-6">
-      <SummaryCards summary={summary} />
+      <SummaryCards summary={summary} idrPerUsd={idrPerUsd} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">

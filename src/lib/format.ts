@@ -51,6 +51,32 @@ export function formatIDR(value: string | number | null | undefined): string {
     : idrFormatter.format(num);
 }
 
+export const DEFAULT_IDR_PER_USD = 16000;
+
+const usdFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export function formatUSD(usdValue: number): string {
+  const safe = Number.isFinite(usdValue) ? usdValue : 0;
+  return usdFormatter.format(safe);
+}
+
+export function formatUSDFromIDR(
+  idrValue: string | number | null | undefined,
+  idrPerUsd = DEFAULT_IDR_PER_USD
+): string {
+  const safeRate =
+    Number.isFinite(idrPerUsd) && idrPerUsd > 0
+      ? idrPerUsd
+      : DEFAULT_IDR_PER_USD;
+  const usd = toNumber(idrValue) / safeRate;
+  return `≈ ${formatUSD(usd)} USD`;
+}
+
 export function formatCompactIDR(value: number): string {
   if (value === 0) return "Rp 0";
   return `Rp ${compactIdrFormatter.format(value)}`;

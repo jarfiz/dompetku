@@ -35,7 +35,12 @@ import {
 } from "@/components/ui/card";
 import { WalletDialog } from "@/components/wallets/wallet-dialog";
 import type { Wallet, WalletType } from "@/db/schema";
-import { formatIDR, toNumber } from "@/lib/format";
+import {
+  DEFAULT_IDR_PER_USD,
+  formatIDR,
+  formatUSDFromIDR,
+  toNumber,
+} from "@/lib/format";
 
 const WALLET_TYPE_META: Record<
   WalletType,
@@ -69,7 +74,13 @@ const WALLET_TYPE_META: Record<
   },
 };
 
-export function WalletList({ wallets }: { wallets: Wallet[] }) {
+export function WalletList({
+  wallets,
+  idrPerUsd = DEFAULT_IDR_PER_USD,
+}: {
+  wallets: Wallet[];
+  idrPerUsd?: number;
+}) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingWallet, setEditingWallet] = useState<Wallet | null>(null);
@@ -132,6 +143,9 @@ export function WalletList({ wallets }: { wallets: Wallet[] }) {
               <CardTitle className="truncate text-lg font-bold tabular-nums sm:text-xl">
                 {formatIDR(totalBalance)}
               </CardTitle>
+              <p className="text-[11px] font-normal text-muted-foreground tabular-nums">
+                {formatUSDFromIDR(totalBalance, idrPerUsd)}
+              </p>
             </CardHeader>
           </Card>
           <Card size="sm" className="col-span-1">

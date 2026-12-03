@@ -13,10 +13,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { formatIDR } from "@/lib/format";
+import {
+  DEFAULT_IDR_PER_USD,
+  formatIDR,
+  formatUSDFromIDR,
+} from "@/lib/format";
 import type { DashboardSummary } from "@/lib/queries/analytics";
 
-export function SummaryCards({ summary }: { summary: DashboardSummary }) {
+export function SummaryCards({
+  summary,
+  idrPerUsd = DEFAULT_IDR_PER_USD,
+}: {
+  summary: DashboardSummary;
+  idrPerUsd?: number;
+}) {
   const netPositive = summary.monthlyNet >= 0;
 
   return (
@@ -32,6 +42,9 @@ export function SummaryCards({ summary }: { summary: DashboardSummary }) {
               <CardTitle className="mt-1 truncate text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
                 {formatIDR(summary.totalNetWorth)}
               </CardTitle>
+              <p className="mt-0.5 text-xs font-normal text-muted-foreground tabular-nums">
+                {formatUSDFromIDR(summary.totalNetWorth, idrPerUsd)}
+              </p>
             </div>
             <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary sm:size-10">
               <Wallet className="size-4 sm:size-5" />
@@ -73,6 +86,9 @@ export function SummaryCards({ summary }: { summary: DashboardSummary }) {
               <CardTitle className="mt-1 truncate text-base font-bold tracking-tight tabular-nums sm:text-xl md:text-2xl">
                 {formatIDR(summary.physicalCash)}
               </CardTitle>
+              <p className="mt-0.5 truncate text-[11px] font-normal text-muted-foreground/80 tabular-nums">
+                {formatUSDFromIDR(summary.physicalCash, idrPerUsd)}
+              </p>
             </div>
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 sm:size-10 sm:rounded-xl">
               <Banknote className="size-4 sm:size-5" />
@@ -96,6 +112,9 @@ export function SummaryCards({ summary }: { summary: DashboardSummary }) {
               <CardTitle className="mt-1 truncate text-base font-bold tracking-tight tabular-nums sm:text-xl md:text-2xl">
                 {formatIDR(summary.digitalMoney)}
               </CardTitle>
+              <p className="mt-0.5 truncate text-[11px] font-normal text-muted-foreground/80 tabular-nums">
+                {formatUSDFromIDR(summary.digitalMoney, idrPerUsd)}
+              </p>
             </div>
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 sm:size-10 sm:rounded-xl">
               <Landmark className="size-4 sm:size-5" />

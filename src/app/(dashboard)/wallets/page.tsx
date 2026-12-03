@@ -1,13 +1,17 @@
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WalletList } from "@/components/wallets/wallet-list";
+import { getUsdIdrRate } from "@/lib/queries/exchange-rate";
 import { getUserWallets } from "@/lib/queries/wallets";
 import { requireSession } from "@/lib/session";
 
 async function WalletsContent() {
   const session = await requireSession();
-  const wallets = await getUserWallets(session.user.id);
-  return <WalletList wallets={wallets} />;
+  const [wallets, idrPerUsd] = await Promise.all([
+    getUserWallets(session.user.id),
+    getUsdIdrRate(),
+  ]);
+  return <WalletList wallets={wallets} idrPerUsd={idrPerUsd} />;
 }
 
 function WalletsSkeleton() {
