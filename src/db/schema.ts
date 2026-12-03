@@ -97,6 +97,8 @@ export const transactionTypeEnum = pgEnum("transaction_type", [
   "TRANSFER",
 ]);
 
+export const currencyEnum = pgEnum("currency", ["IDR", "USD"]);
+
 export const wallets = pgTable(
   "wallets",
   {
@@ -145,6 +147,9 @@ export const transactions = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     type: transactionTypeEnum("type").notNull(),
     amount: numeric("amount", { precision: 15, scale: 2 }).notNull(),
+    currency: currencyEnum("currency").notNull().default("IDR"),
+    originalAmount: numeric("original_amount", { precision: 15, scale: 2 }),
+    exchangeRate: numeric("exchange_rate", { precision: 12, scale: 2 }),
     walletId: uuid("wallet_id")
       .notNull()
       .references(() => wallets.id, { onDelete: "restrict" }),
@@ -233,3 +238,4 @@ export type CategoryType = Category["type"];
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
 export type TransactionType = Transaction["type"];
+export type Currency = Transaction["currency"];

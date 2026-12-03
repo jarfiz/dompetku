@@ -8,6 +8,13 @@
       "when": 1796193310564,
       "tag": "0000_typical_tiger_shark",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796281295178,
+      "tag": "0001_giant_susan_delgado",
+      "breakpoints": true
     }
   ]
 }
