@@ -49,7 +49,7 @@ import {
   buildTransactionFilterHref,
   type TransactionFilters,
 } from "@/lib/filters/transactions";
-import { formatDate, formatIDR } from "@/lib/format";
+import { formatDate, formatIDR, formatUSD, toNumber } from "@/lib/format";
 import type {
   PaginatedTransactions,
   TransactionListItem,
@@ -130,6 +130,9 @@ export function RecentActivityTable({
         id: tx.id,
         type: tx.type,
         amount: tx.amount,
+        currency: tx.currency,
+        originalAmount: tx.originalAmount,
+        exchangeRate: tx.exchangeRate,
         walletId: tx.walletId,
         toWalletId: tx.toWalletId,
         categoryId: tx.categoryId,
@@ -295,15 +298,22 @@ export function RecentActivityTable({
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span
-                        className={cn(
-                          "text-sm font-semibold tabular-nums whitespace-nowrap",
-                          style.textClass
+                      <div className="text-right">
+                        <span
+                          className={cn(
+                            "block text-sm font-semibold tabular-nums whitespace-nowrap",
+                            style.textClass
+                          )}
+                        >
+                          {style.prefix}
+                          {formatIDR(tx.amount)}
+                        </span>
+                        {tx.currency === "USD" && tx.originalAmount && (
+                          <span className="block text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                            {formatUSD(toNumber(tx.originalAmount))}
+                          </span>
                         )}
-                      >
-                        {style.prefix}
-                        {formatIDR(tx.amount)}
-                      </span>
+                      </div>
                       <div className="flex items-center gap-0.5">
                         <Button
                           variant="ghost"
@@ -420,8 +430,18 @@ export function RecentActivityTable({
                             style.textClass
                           )}
                         >
-                          {style.prefix}
-                          {formatIDR(tx.amount)}
+                          <div>
+                            {style.prefix}
+                            {formatIDR(tx.amount)}
+                          </div>
+                          {tx.currency === "USD" && tx.originalAmount && (
+                            <div className="text-[11px] font-normal text-muted-foreground">
+                              {formatUSD(toNumber(tx.originalAmount))}
+                              {tx.exchangeRate
+                                ? ` @ ${formatIDR(tx.exchangeRate)}`
+                                : ""}
+                            </div>
+                          )}
                         </TableCell>
 
                         <TableCell className="text-right">

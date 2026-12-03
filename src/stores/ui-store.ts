@@ -3,11 +3,15 @@
 import { create } from "zustand";
 
 export type TransactionModalType = "INCOME" | "EXPENSE" | "TRANSFER";
+export type TransactionCurrency = "IDR" | "USD";
 
 export interface EditableTransaction {
   id: string;
   type: TransactionModalType;
   amount: string;
+  currency?: TransactionCurrency;
+  originalAmount?: string | null;
+  exchangeRate?: string | null;
   walletId: string;
   toWalletId: string | null;
   categoryId: string | null;

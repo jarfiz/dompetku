@@ -32,10 +32,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Category, TransactionType, Wallet } from "@/db/schema";
-import { formatIDR, toDateInputValue } from "@/lib/format";
+import type { Category, Currency, TransactionType, Wallet } from "@/db/schema";
+import {
+  DEFAULT_IDR_PER_USD,
+  formatIDR,
+  toDateInputValue,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  CURRENCIES,
   type TransactionFormInput,
   transactionFormSchema,
 } from "@/lib/validations/transaction";
@@ -44,6 +49,7 @@ import { useUIStore } from "@/stores/ui-store";
 interface TransactionDialogProps {
   wallets: Wallet[];
   categories: Category[];
+  idrPerUsd?: number;
 }
 
 const TYPE_OPTIONS: {
@@ -78,6 +84,7 @@ const TYPE_OPTIONS: {
 export function TransactionDialog({
   wallets,
   categories,
+  idrPerUsd = DEFAULT_IDR_PER_USD,
 }: TransactionDialogProps) {
   const router = useRouter();
   const {
@@ -88,6 +95,7 @@ export function TransactionDialog({
   } = useUIStore();
 
   const isEditing = Boolean(editingTransaction);
+  const defaultRateStr = String(Math.round(idrPerUsd));
 
   const {
     register,
@@ -100,7 +108,9 @@ export function TransactionDialog({
     resolver: zodResolver(transactionFormSchema),
     defaultValues: {
       type: defaultTransactionType,
+      currency: "IDR",
       amount: "",
+      exchangeRate: defaultRateStr,
       walletId: wallets[0]?.id ?? "",
       toWalletId: null,
       categoryId: null,
@@ -110,6 +120,9 @@ export function TransactionDialog({
   });
 
   const watchedType = useWatch({ control, name: "type" });
+  const watchedCurrency = useWatch({ control, name: "currency" });
+  const watchedAmount = useWatch({ control, name: "amount" });
+  const watchedExchangeRate = useWatch({ control, name: "exchangeRate" });
   const watchedWalletId = useWatch({ control, name: "walletId" });
   const watchedCategoryId = useWatch({ control, name: "categoryId" });
   const watchedToWalletId = useWatch({ control, name: "toWalletId" });
@@ -117,13 +130,33 @@ export function TransactionDialog({
   const filteredCategories = categories.filter((c) => c.type === watchedType);
   const destinationWallets = wallets.filter((w) => w.id !== watchedWalletId);
 
+  const convertedIdrPreview = (() => {
+    if (watchedCurrency !== "USD") return null;
+    const usd = Number(watchedAmount);
+    const rate = Number(watchedExchangeRate);
+    if (!Number.isFinite(usd) || usd <= 0 || !Number.isFinite(rate) || rate <= 0) {
+      return null;
+    }
+    return usd * rate;
+  })();
+
   useEffect(() => {
     if (!isTransactionModalOpen) return;
 
     if (editingTransaction) {
+      const isUsd =
+        editingTransaction.currency === "USD" &&
+        editingTransaction.originalAmount != null;
       reset({
         type: editingTransaction.type,
-        amount: String(Number(editingTransaction.amount)),
+        currency: isUsd ? "USD" : "IDR",
+        amount: isUsd
+          ? String(Number(editingTransaction.originalAmount))
+          : String(Number(editingTransaction.amount)),
+        exchangeRate:
+          isUsd && editingTransaction.exchangeRate
+            ? String(Number(editingTransaction.exchangeRate))
+            : defaultRateStr,
         walletId: editingTransaction.walletId,
         toWalletId: editingTransaction.toWalletId ?? null,
         categoryId: editingTransaction.categoryId ?? null,
@@ -140,7 +173,9 @@ export function TransactionDialog({
 
     reset({
       type: defaultTransactionType,
+      currency: "IDR",
       amount: "",
+      exchangeRate: defaultRateStr,
       walletId: firstWalletId,
       toWalletId:
         defaultTransactionType === "TRANSFER"
@@ -157,6 +192,7 @@ export function TransactionDialog({
     isTransactionModalOpen,
     editingTransaction,
     defaultTransactionType,
+    defaultRateStr,
     wallets,
     categories,
     reset,
@@ -182,9 +218,17 @@ export function TransactionDialog({
     }
   };
 
+  const handleCurrencyChange = (nextCurrency: Currency) => {
+    setValue("currency", nextCurrency, { shouldValidate: false });
+    if (nextCurrency === "USD" && !watchedExchangeRate) {
+      setValue("exchangeRate", defaultRateStr, { shouldValidate: false });
+    }
+  };
+
   const onSubmit = async (values: TransactionFormInput) => {
     const payload: TransactionFormInput = {
       ...values,
+      exchangeRate: values.currency === "USD" ? values.exchangeRate : null,
       toWalletId: values.type === "TRANSFER" ? values.toWalletId : null,
       categoryId: values.type === "TRANSFER" ? null : values.categoryId,
     };
@@ -267,16 +311,40 @@ export function TransactionDialog({
               })}
             </div>
 
-            {/* Amount & Date */}
+            {/* Amount, Currency & Date */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="tx-amount">Amount (IDR)</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="tx-amount">
+                    Amount ({watchedCurrency})
+                  </Label>
+                  <div className="inline-flex rounded-md border border-border bg-muted/40 p-0.5">
+                    {CURRENCIES.map((curr) => {
+                      const active = watchedCurrency === curr;
+                      return (
+                        <button
+                          key={curr}
+                          type="button"
+                          onClick={() => handleCurrencyChange(curr)}
+                          className={cn(
+                            "rounded px-2 py-0.5 text-[11px] font-semibold transition-colors",
+                            active
+                              ? "bg-background text-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {curr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <Input
                   id="tx-amount"
                   type="number"
                   step="any"
-                  min="1"
-                  placeholder="50000"
+                  min="0.01"
+                  placeholder={watchedCurrency === "USD" ? "100.00" : "50000"}
                   aria-invalid={Boolean(errors.amount)}
                   {...register("amount")}
                 />
@@ -302,6 +370,46 @@ export function TransactionDialog({
                 )}
               </div>
             </div>
+
+            {/* USD Exchange Rate & Live IDR Preview */}
+            {watchedCurrency === "USD" && (
+              <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="tx-exchange-rate"
+                      className="text-xs text-muted-foreground"
+                    >
+                      Exchange Rate (1 USD → IDR)
+                    </Label>
+                    <Input
+                      id="tx-exchange-rate"
+                      type="number"
+                      step="any"
+                      min="1"
+                      placeholder={defaultRateStr}
+                      aria-invalid={Boolean(errors.exchangeRate)}
+                      {...register("exchangeRate")}
+                    />
+                  </div>
+                  <div className="rounded-md border border-border/70 bg-background px-3 py-1.5">
+                    <p className="text-[11px] text-muted-foreground">
+                      Converted to wallet
+                    </p>
+                    <p className="text-sm font-semibold text-foreground tabular-nums">
+                      {convertedIdrPreview !== null
+                        ? formatIDR(convertedIdrPreview)
+                        : "Rp —"}
+                    </p>
+                  </div>
+                </div>
+                {errors.exchangeRate && (
+                  <p className="text-xs text-destructive">
+                    {errors.exchangeRate.message}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Wallet Selection */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
