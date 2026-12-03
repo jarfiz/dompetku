@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { transactions, wallets } from "@/db/schema";
+import { transactions } from "@/db/schema";
 import { toNumber } from "@/lib/format";
+import { getUserWallets } from "@/lib/queries/wallets";
 
 export interface DashboardSummary {
   totalNetWorth: number;
@@ -52,18 +53,12 @@ export async function getDashboardSummary(
     0
   );
 
-  const [userWallets, monthlyTxs] = await Promise.all([
-    db
-      .select({
-        type: wallets.type,
-        balance: wallets.balance,
-      })
-      .from(wallets)
-      .where(and(eq(wallets.userId, userId), eq(wallets.isActive, true))),
+  const [allWallets, monthlyAgg] = await Promise.all([
+    getUserWallets(userId),
     db
       .select({
         type: transactions.type,
-        amount: transactions.amount,
+        total: sql<string>`coalesce(sum(${transactions.amount}), 0)`,
       })
       .from(transactions)
       .where(
@@ -73,8 +68,11 @@ export async function getDashboardSummary(
           gte(transactions.date, monthStart),
           lt(transactions.date, nextMonthStart)
         )
-      ),
+      )
+      .groupBy(transactions.type),
   ]);
+
+  const userWallets = allWallets.filter((w) => w.isActive);
 
   let physicalCash = 0;
   let bankTotal = 0;
@@ -105,12 +103,12 @@ export async function getDashboardSummary(
   let monthlyIncome = 0;
   let monthlyExpense = 0;
 
-  for (const tx of monthlyTxs) {
-    const amt = toNumber(tx.amount);
-    if (tx.type === "INCOME") {
-      monthlyIncome += amt;
-    } else if (tx.type === "EXPENSE") {
-      monthlyExpense += amt;
+  for (const row of monthlyAgg) {
+    const amt = toNumber(row.total);
+    if (row.type === "INCOME") {
+      monthlyIncome = amt;
+    } else if (row.type === "EXPENSE") {
+      monthlyExpense = amt;
     }
   }
 
@@ -168,11 +166,13 @@ export async function getMonthlyCashFlow(
     });
   }
 
+  const monthExpr = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
+
   const rows = await db
     .select({
+      monthKey: monthExpr,
       type: transactions.type,
-      amount: transactions.amount,
-      date: transactions.date,
+      total: sql<string>`coalesce(sum(${transactions.amount}), 0)`,
     })
     .from(transactions)
     .where(
@@ -182,18 +182,18 @@ export async function getMonthlyCashFlow(
         gte(transactions.date, startMonth),
         lt(transactions.date, endMonth)
       )
-    );
+    )
+    .groupBy(monthExpr, transactions.type);
 
   for (const row of rows) {
-    const key = toMonthKey(row.date);
-    const bucket = buckets.get(key);
+    const bucket = buckets.get(row.monthKey);
     if (!bucket) continue;
 
-    const amt = toNumber(row.amount);
+    const amt = toNumber(row.total);
     if (row.type === "INCOME") {
-      bucket.income += amt;
+      bucket.income = amt;
     } else if (row.type === "EXPENSE") {
-      bucket.expense += amt;
+      bucket.expense = amt;
     }
     bucket.net = bucket.income - bucket.expense;
   }

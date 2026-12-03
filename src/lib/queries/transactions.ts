@@ -171,19 +171,28 @@ export async function getPaginatedTransactions(
   const pageSize = Math.max(1, Math.min(options?.pageSize ?? 10, 50));
   const requestedPage = Math.max(1, options?.page ?? 1);
   const whereClause = buildTransactionWhereClause(userId, options);
+  const hasSearch = Boolean(options?.q?.trim());
 
-  const [agg] = await db
-    .select({
-      total: count(),
-      totalIncome: sql<string>`coalesce(sum(case when ${transactions.type} = 'INCOME' then ${transactions.amount} else 0 end), 0)`,
-      totalExpense: sql<string>`coalesce(sum(case when ${transactions.type} = 'EXPENSE' then ${transactions.amount} else 0 end), 0)`,
-      totalTransfer: sql<string>`coalesce(sum(case when ${transactions.type} = 'TRANSFER' then ${transactions.amount} else 0 end), 0)`,
-    })
-    .from(transactions)
-    .innerJoin(wallets, eq(transactions.walletId, wallets.id))
-    .leftJoin(toWallets, eq(transactions.toWalletId, toWallets.id))
-    .leftJoin(categories, eq(transactions.categoryId, categories.id))
-    .where(whereClause);
+  const aggregateSelection = {
+    total: count(),
+    totalIncome: sql<string>`coalesce(sum(case when ${transactions.type} = 'INCOME' then ${transactions.amount} else 0 end), 0)`,
+    totalExpense: sql<string>`coalesce(sum(case when ${transactions.type} = 'EXPENSE' then ${transactions.amount} else 0 end), 0)`,
+    totalTransfer: sql<string>`coalesce(sum(case when ${transactions.type} = 'TRANSFER' then ${transactions.amount} else 0 end), 0)`,
+  };
+
+  // Avoid joining wallets/categories during count+sum unless keyword search targets joined names
+  const [agg] = hasSearch
+    ? await db
+        .select(aggregateSelection)
+        .from(transactions)
+        .innerJoin(wallets, eq(transactions.walletId, wallets.id))
+        .leftJoin(toWallets, eq(transactions.toWalletId, toWallets.id))
+        .leftJoin(categories, eq(transactions.categoryId, categories.id))
+        .where(whereClause)
+    : await db
+        .select(aggregateSelection)
+        .from(transactions)
+        .where(whereClause);
 
   const totalCount = Number(agg?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));

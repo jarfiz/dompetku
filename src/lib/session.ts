@@ -1,9 +1,10 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { auth } from "@/lib/auth";
 
-export async function getSession() {
+export const getSession = cache(async () => {
   if (!process.env.DATABASE_URL) {
     return null;
   }
@@ -15,7 +16,7 @@ export async function getSession() {
   } catch {
     return null;
   }
-}
+});
 
 export async function requireSession() {
   const session = await getSession();
