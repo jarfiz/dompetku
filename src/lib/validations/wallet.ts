@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCIES } from "@/lib/validations/transaction";
 
 export const WALLET_TYPES = ["CASH", "BANK", "E_WALLET"] as const;
 
@@ -10,6 +11,9 @@ export const walletFormSchema = z.object({
     .max(50, "Wallet name must be at most 50 characters."),
   type: z.enum(WALLET_TYPES, {
     message: "Please select a liquidity type.",
+  }),
+  currency: z.enum(CURRENCIES, {
+    message: "Please select a currency.",
   }),
   balance: z
     .string()

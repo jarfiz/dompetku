@@ -15,19 +15,32 @@ export type ActionResult<T = undefined> =
   | { success: true; data?: T }
   | { success: false; error: string };
 
-const walletIdSchema = walletFormSchema;
-
 function revalidateFinancePaths() {
   revalidatePath("/");
   revalidatePath("/wallets");
   revalidatePath("/transactions");
 }
 
+async function hasLinkedTransactions(userId: string, walletId: string) {
+  const [linkedTx] = await db
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        or(eq(transactions.walletId, walletId), eq(transactions.toWalletId, walletId))
+      )
+    )
+    .limit(1);
+
+  return Boolean(linkedTx);
+}
+
 export async function createWallet(
   input: WalletFormInput
 ): Promise<ActionResult<{ id: string }>> {
   const session = await requireSession();
-  const parsed = walletIdSchema.safeParse(input);
+  const parsed = walletFormSchema.safeParse(input);
   if (!parsed.success) {
     return {
       success: false,
@@ -43,6 +56,7 @@ export async function createWallet(
       userId: session.user.id,
       name: parsed.data.name,
       type: parsed.data.type,
+      currency: parsed.data.currency,
       balance: formattedBalance,
       initialBalance: formattedBalance,
       isActive: true,
@@ -58,7 +72,7 @@ export async function updateWallet(
   input: WalletFormInput
 ): Promise<ActionResult> {
   const session = await requireSession();
-  const parsed = walletIdSchema.safeParse(input);
+  const parsed = walletFormSchema.safeParse(input);
   if (!parsed.success) {
     return {
       success: false,
@@ -66,22 +80,39 @@ export async function updateWallet(
     };
   }
 
+  const [existing] = await db
+    .select({ id: wallets.id, currency: wallets.currency })
+    .from(wallets)
+    .where(and(eq(wallets.id, id), eq(wallets.userId, session.user.id)))
+    .limit(1);
+
+  if (!existing) {
+    return { success: false, error: "Wallet not found." };
+  }
+
+  if (
+    existing.currency !== parsed.data.currency &&
+    (await hasLinkedTransactions(session.user.id, id))
+  ) {
+    return {
+      success: false,
+      error:
+        "Cannot change currency of a wallet that has existing transactions.",
+    };
+  }
+
   const formattedBalance = toNumericString(parsed.data.balance);
 
-  const updated = await db
+  await db
     .update(wallets)
     .set({
       name: parsed.data.name,
       type: parsed.data.type,
+      currency: parsed.data.currency,
       balance: formattedBalance,
       updatedAt: new Date(),
     })
-    .where(and(eq(wallets.id, id), eq(wallets.userId, session.user.id)))
-    .returning({ id: wallets.id });
-
-  if (updated.length === 0) {
-    return { success: false, error: "Wallet not found." };
-  }
+    .where(and(eq(wallets.id, id), eq(wallets.userId, session.user.id)));
 
   revalidateFinancePaths();
   return { success: true };
@@ -100,18 +131,7 @@ export async function deleteWallet(id: string): Promise<ActionResult> {
     return { success: false, error: "Wallet not found." };
   }
 
-  const [linkedTx] = await db
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.userId, session.user.id),
-        or(eq(transactions.walletId, id), eq(transactions.toWalletId, id))
-      )
-    )
-    .limit(1);
-
-  if (linkedTx) {
+  if (await hasLinkedTransactions(session.user.id, id)) {
     return {
       success: false,
       error:

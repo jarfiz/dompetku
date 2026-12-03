@@ -8,6 +8,7 @@ import {
   getMonthlyCashFlow,
 } from "@/lib/queries/analytics";
 import { getUserCategories } from "@/lib/queries/categories";
+import { getUsdIdrRate } from "@/lib/queries/exchange-rate";
 import { getAllTransactionsForExport } from "@/lib/queries/transactions";
 import { getUserWallets } from "@/lib/queries/wallets";
 import { getSession } from "@/lib/session";
@@ -35,7 +36,7 @@ export async function GET(request: NextRequest) {
   const txFilters = parseTransactionFilters(searchParams);
   const userId = session.user.id;
 
-  const [summary, cashFlow, transactions, wallets, categories] =
+  const [summary, cashFlow, transactions, wallets, categories, idrPerUsd] =
     await Promise.all([
       scope === "all" ? getDashboardSummary(userId) : Promise.resolve(undefined),
       scope === "all"
@@ -52,6 +53,9 @@ export async function GET(request: NextRequest) {
       scope === "all" || scope === "categories"
         ? getUserCategories(userId)
         : Promise.resolve(undefined),
+      scope === "all" || scope === "wallets"
+        ? getUsdIdrRate()
+        : Promise.resolve(undefined),
     ]);
 
   const buffer = await buildExcelWorkbookBuffer({
@@ -60,6 +64,7 @@ export async function GET(request: NextRequest) {
       name: session.user.name,
       email: session.user.email,
     },
+    idrPerUsd,
     summary,
     cashFlow,
     transactions,

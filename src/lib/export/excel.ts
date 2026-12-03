@@ -1,7 +1,7 @@
 import "server-only";
 import ExcelJS from "exceljs";
 import type { Category, Wallet, WalletType } from "@/db/schema";
-import { toNumber } from "@/lib/format";
+import { DEFAULT_IDR_PER_USD, toNumber } from "@/lib/format";
 import type {
   DashboardSummary,
   MonthlyCashFlowPoint,
@@ -17,6 +17,7 @@ export interface ExcelExportInput {
     email: string;
   };
   generatedAt?: Date;
+  idrPerUsd?: number;
   summary?: DashboardSummary;
   cashFlow?: MonthlyCashFlowPoint[];
   transactions?: TransactionListItem[];
@@ -377,7 +378,11 @@ function addTransactionsSheet(
   }
 }
 
-function addWalletsSheet(workbook: ExcelJS.Workbook, walletItems: Wallet[]) {
+function addWalletsSheet(
+  workbook: ExcelJS.Workbook,
+  walletItems: Wallet[],
+  idrPerUsd: number
+) {
   const sheet = workbook.addWorksheet("Wallets", {
     views: [{ state: "frozen", ySplit: 1 }],
   });
@@ -385,8 +390,10 @@ function addWalletsSheet(workbook: ExcelJS.Workbook, walletItems: Wallet[]) {
   sheet.columns = [
     { key: "name", width: 26 },
     { key: "type", width: 18 },
-    { key: "balance", width: 22 },
-    { key: "initialBalance", width: 22 },
+    { key: "currency", width: 11 },
+    { key: "balance", width: 20 },
+    { key: "initialBalance", width: 20 },
+    { key: "balanceIdr", width: 24 },
     { key: "status", width: 14 },
     { key: "createdAt", width: 16 },
   ];
@@ -394,66 +401,77 @@ function addWalletsSheet(workbook: ExcelJS.Workbook, walletItems: Wallet[]) {
   const headerRow = sheet.addRow([
     "Wallet Name",
     "Liquidity Type",
-    "Current Balance (IDR)",
-    "Initial Balance (IDR)",
+    "Currency",
+    "Current Balance",
+    "Initial Balance",
+    "Current Balance (IDR Equiv.)",
     "Status",
     "Created At",
   ]);
-  styleHeaderRow(headerRow, 6);
-  headerRow.getCell(3).alignment = { vertical: "middle", horizontal: "right" };
+  styleHeaderRow(headerRow, 8);
   headerRow.getCell(4).alignment = { vertical: "middle", horizontal: "right" };
+  headerRow.getCell(5).alignment = { vertical: "middle", horizontal: "right" };
+  headerRow.getCell(6).alignment = { vertical: "middle", horizontal: "right" };
 
-  let totalCurrent = 0;
-  let totalInitial = 0;
+  let totalCurrentIdr = 0;
 
   walletItems.forEach((w, idx) => {
     const bal = toNumber(w.balance);
     const initBal = toNumber(w.initialBalance);
-    totalCurrent += bal;
-    totalInitial += initBal;
+    const isUsd = w.currency === "USD";
+    const balIdr = isUsd ? bal * idrPerUsd : bal;
+    totalCurrentIdr += balIdr;
 
     const row = sheet.addRow([
       sanitizeExcelText(w.name),
       WALLET_TYPE_LABELS[w.type] ?? w.type,
+      w.currency ?? "IDR",
       bal,
       initBal,
+      balIdr,
       w.isActive ? "Active" : "Inactive",
       w.createdAt instanceof Date ? w.createdAt : new Date(w.createdAt),
     ]);
-    styleDataRow(row, 6, idx % 2 === 1);
+    styleDataRow(row, 8, idx % 2 === 1);
 
-    const balCell = row.getCell(3);
-    balCell.numFmt = IDR_NUM_FMT;
+    const numFmt = isUsd ? USD_NUM_FMT : IDR_NUM_FMT;
+
+    const balCell = row.getCell(4);
+    balCell.numFmt = numFmt;
     balCell.alignment = { vertical: "middle", horizontal: "right" };
 
-    const initCell = row.getCell(4);
-    initCell.numFmt = IDR_NUM_FMT;
+    const initCell = row.getCell(5);
+    initCell.numFmt = numFmt;
     initCell.alignment = { vertical: "middle", horizontal: "right" };
 
-    row.getCell(6).numFmt = DATE_NUM_FMT;
+    const idrCell = row.getCell(6);
+    idrCell.numFmt = IDR_NUM_FMT;
+    idrCell.alignment = { vertical: "middle", horizontal: "right" };
+
+    row.getCell(8).numFmt = DATE_NUM_FMT;
   });
 
   if (walletItems.length > 0) {
     const lastDataRow = walletItems.length + 1;
     const totalRow = sheet.addRow([
-      "Total",
+      "Total (IDR Equivalent)",
       "",
-      { formula: `SUM(C2:C${lastDataRow})`, result: totalCurrent },
-      { formula: `SUM(D2:D${lastDataRow})`, result: totalInitial },
+      "",
+      "",
+      "",
+      { formula: `SUM(F2:F${lastDataRow})`, result: totalCurrentIdr },
       "",
       "",
     ]);
     totalRow.height = 22;
-    for (let col = 1; col <= 6; col++) {
+    for (let col = 1; col <= 8; col++) {
       const cell = totalRow.getCell(col);
       cell.font = { bold: true, size: 10 };
       cell.fill = TOTAL_FILL;
       cell.border = THIN_BORDER;
     }
-    totalRow.getCell(3).numFmt = IDR_NUM_FMT;
-    totalRow.getCell(3).alignment = { vertical: "middle", horizontal: "right" };
-    totalRow.getCell(4).numFmt = IDR_NUM_FMT;
-    totalRow.getCell(4).alignment = { vertical: "middle", horizontal: "right" };
+    totalRow.getCell(6).numFmt = IDR_NUM_FMT;
+    totalRow.getCell(6).alignment = { vertical: "middle", horizontal: "right" };
   }
 }
 
@@ -530,7 +548,11 @@ export async function buildExcelWorkbookBuffer(
   }
 
   if (input.scope === "all" || input.scope === "wallets") {
-    addWalletsSheet(workbook, input.wallets ?? []);
+    addWalletsSheet(
+      workbook,
+      input.wallets ?? [],
+      input.idrPerUsd ?? DEFAULT_IDR_PER_USD
+    );
   }
 
   if (input.scope === "all" || input.scope === "categories") {

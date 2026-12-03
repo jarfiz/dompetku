@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { transactions } from "@/db/schema";
 import { toNumber } from "@/lib/format";
+import { getUsdIdrRate } from "@/lib/queries/exchange-rate";
 import { getUserWallets } from "@/lib/queries/wallets";
 
 export interface DashboardSummary {
@@ -53,7 +54,7 @@ export async function getDashboardSummary(
     0
   );
 
-  const [allWallets, monthlyAgg] = await Promise.all([
+  const [allWallets, monthlyAgg, idrPerUsd] = await Promise.all([
     getUserWallets(userId),
     db
       .select({
@@ -70,6 +71,7 @@ export async function getDashboardSummary(
         )
       )
       .groupBy(transactions.type),
+    getUsdIdrRate(),
   ]);
 
   const userWallets = allWallets.filter((w) => w.isActive);
@@ -79,7 +81,8 @@ export async function getDashboardSummary(
   let eWalletTotal = 0;
 
   for (const w of userWallets) {
-    const bal = toNumber(w.balance);
+    const rawBal = toNumber(w.balance);
+    const bal = w.currency === "USD" ? rawBal * idrPerUsd : rawBal;
     if (w.type === "CASH") {
       physicalCash += bal;
     } else if (w.type === "BANK") {
