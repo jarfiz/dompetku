@@ -34,36 +34,22 @@ export interface PaginatedTransactions {
   pageSize: number;
 }
 
-export async function getPaginatedTransactions(
+function buildTransactionWhereClause(
   userId: string,
-  options?: {
-    page?: number;
-    pageSize?: number;
-    type?: TransactionType | "ALL";
-  }
-): Promise<PaginatedTransactions> {
-  const pageSize = Math.max(1, Math.min(options?.pageSize ?? 10, 50));
-  const requestedPage = Math.max(1, options?.page ?? 1);
-  const typeFilter =
-    options?.type && options.type !== "ALL" ? options.type : undefined;
-
-  const whereClause = typeFilter
+  type?: TransactionType | "ALL"
+) {
+  const typeFilter = type && type !== "ALL" ? type : undefined;
+  return typeFilter
     ? and(eq(transactions.userId, userId), eq(transactions.type, typeFilter))
     : eq(transactions.userId, userId);
+}
 
-  const [{ total }] = await db
-    .select({ total: count() })
-    .from(transactions)
-    .where(whereClause);
-
-  const totalCount = Number(total ?? 0);
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const safePage = Math.min(requestedPage, totalPages);
-  const offset = (safePage - 1) * pageSize;
-
+function createTransactionBaseQuery(
+  whereClause: ReturnType<typeof buildTransactionWhereClause>
+) {
   const toWallets = alias(wallets, "to_wallets");
 
-  const rows = await db
+  return db
     .select({
       id: transactions.id,
       type: transactions.type,
@@ -85,7 +71,32 @@ export async function getPaginatedTransactions(
     .leftJoin(toWallets, eq(transactions.toWalletId, toWallets.id))
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .where(whereClause)
-    .orderBy(desc(transactions.date), desc(transactions.createdAt))
+    .orderBy(desc(transactions.date), desc(transactions.createdAt));
+}
+
+export async function getPaginatedTransactions(
+  userId: string,
+  options?: {
+    page?: number;
+    pageSize?: number;
+    type?: TransactionType | "ALL";
+  }
+): Promise<PaginatedTransactions> {
+  const pageSize = Math.max(1, Math.min(options?.pageSize ?? 10, 50));
+  const requestedPage = Math.max(1, options?.page ?? 1);
+  const whereClause = buildTransactionWhereClause(userId, options?.type);
+
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(transactions)
+    .where(whereClause);
+
+  const totalCount = Number(total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const offset = (safePage - 1) * pageSize;
+
+  const rows = await createTransactionBaseQuery(whereClause)
     .limit(pageSize)
     .offset(offset);
 
@@ -96,4 +107,12 @@ export async function getPaginatedTransactions(
     page: safePage,
     pageSize,
   };
+}
+
+export async function getAllTransactionsForExport(
+  userId: string,
+  type?: TransactionType | "ALL"
+): Promise<TransactionListItem[]> {
+  const whereClause = buildTransactionWhereClause(userId, type);
+  return createTransactionBaseQuery(whereClause);
 }
