@@ -4,7 +4,7 @@ import {
   ArrowLeftRight,
   LayoutDashboard,
   LogOut,
-  User as UserIcon,
+  Settings,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -86,9 +86,9 @@ export function UserNav({ user }: UserNavProps) {
           <ArrowLeftRight className="mr-2 size-4" />
           Transactions
         </DropdownMenuItem>
-        <DropdownMenuItem disabled>
-          <UserIcon className="mr-2 size-4" />
-          Signed in account
+        <DropdownMenuItem onClick={() => router.push("/settings")}>
+          <Settings className="mr-2 size-4" />
+          Profile &amp; Settings
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

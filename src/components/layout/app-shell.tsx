@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   LayoutDashboard,
   Plus,
+  Settings,
   Tags,
   Wallet,
 } from "lucide-react";
@@ -39,10 +40,14 @@ function isNavItemActive(pathname: string, href: string): boolean {
 
 function SidebarLinks() {
   const pathname = usePathname();
+  const sidebarItems = [
+    ...NAV_ITEMS,
+    { href: "/settings", label: "Settings", mobileLabel: "Settings", icon: Settings },
+  ];
 
   return (
     <nav className="flex flex-col gap-1 px-3 py-4">
-      {NAV_ITEMS.map((item) => {
+      {sidebarItems.map((item) => {
         const Icon = item.icon;
         const isActive = isNavItemActive(pathname, item.href);
 
