@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { TransactionType, WalletType } from "@/db/schema";
-import { formatIDR } from "@/lib/format";
+import { formatIDR, formatUSDFromIDR } from "@/lib/format";
 import {
   getDashboardSummary,
   getMonthlyCashFlow,
@@ -146,9 +146,14 @@ async function DashboardContent({
                           </Badge>
                         </div>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">
-                        {formatIDR(w.balance)}
-                      </span>
+                      <div className="shrink-0 text-right">
+                        <span className="block text-sm font-semibold tabular-nums">
+                          {formatIDR(w.balance)}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground tabular-nums">
+                          {formatUSDFromIDR(w.balance, idrPerUsd)}
+                        </span>
+                      </div>
                     </div>
                   );
                 })}

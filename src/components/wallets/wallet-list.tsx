@@ -156,6 +156,9 @@ export function WalletList({
               <CardTitle className="truncate text-base font-semibold text-amber-600 dark:text-amber-400 tabular-nums sm:text-lg">
                 {formatIDR(cashTotal)}
               </CardTitle>
+              <p className="truncate text-[11px] font-normal text-muted-foreground/80 tabular-nums">
+                {formatUSDFromIDR(cashTotal, idrPerUsd)}
+              </p>
             </CardHeader>
           </Card>
           <Card size="sm" className="col-span-1">
@@ -166,6 +169,9 @@ export function WalletList({
               <CardTitle className="truncate text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums sm:text-lg">
                 {formatIDR(digitalTotal)}
               </CardTitle>
+              <p className="truncate text-[11px] font-normal text-muted-foreground/80 tabular-nums">
+                {formatUSDFromIDR(digitalTotal, idrPerUsd)}
+              </p>
             </CardHeader>
           </Card>
         </div>
@@ -257,6 +263,9 @@ export function WalletList({
                   <p className="text-xs text-muted-foreground">Current Balance</p>
                   <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">
                     {formatIDR(wallet.balance)}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {formatUSDFromIDR(wallet.balance, idrPerUsd)}
                   </p>
                 </CardContent>
               </Card>
