@@ -2,6 +2,8 @@
 
 import {
   ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
   FilterX,
   RotateCcw,
   Search,
@@ -103,6 +105,7 @@ function TransactionFiltersBarInner({
   const [dateTo, setDateTo] = useState(filters.dateTo ?? "");
   const [minAmount, setMinAmount] = useState(filters.minAmount ?? "");
   const [maxAmount, setMaxAmount] = useState(filters.maxAmount ?? "");
+  const [showMobileAdvanced, setShowMobileAdvanced] = useState(false);
 
   const navigateWith = (overrides: Partial<TransactionFilters>) => {
     const href = buildTransactionFilterHref("/transactions", filters, {
@@ -156,13 +159,13 @@ function TransactionFiltersBarInner({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       <Card>
-        <CardContent className="space-y-4 p-4 sm:p-5">
-          {/* Top Row: Search + Quick Date Presets + Sort */}
+        <CardContent className="space-y-3 p-3.5 sm:space-y-4 sm:p-5">
+          {/* Top Row: Search + Controls */}
           <form
             onSubmit={handleApplyInputs}
-            className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+            className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
           >
             <div className="relative flex-1 lg:max-w-sm">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -190,37 +193,41 @@ function TransactionFiltersBarInner({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Quick Date Presets */}
-              <div className="flex flex-wrap items-center rounded-lg border border-border bg-muted/40 p-0.5">
-                {presets.map((preset) => {
-                  const active = isPresetActive(preset.key);
-                  return (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      onClick={() => navigateWith(getPresetRange(preset.key))}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                        active
-                          ? "bg-background text-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
+            {/* Mobile: Filters Toggle + Sort side-by-side */}
+            <div className="grid grid-cols-2 gap-2 md:hidden">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 justify-between gap-1.5"
+                onClick={() => setShowMobileAdvanced((prev) => !prev)}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+                  <span>Filters</span>
+                  {activeCount > 0 && (
+                    <Badge
+                      variant="secondary"
+                      className="px-1.5 py-0 text-[10px]"
                     >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
+                      {activeCount}
+                    </Badge>
+                  )}
+                </span>
+                {showMobileAdvanced ? (
+                  <ChevronUp className="size-3.5 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                )}
+              </Button>
 
-              {/* Sort Dropdown */}
               <Select
                 value={filters.sort}
                 onValueChange={(val) =>
                   navigateWith({ sort: val as TransactionSortOption })
                 }
               >
-                <SelectTrigger className="w-[168px]" aria-label="Sort by">
+                <SelectTrigger className="w-full" aria-label="Sort by">
                   <ArrowUpDown className="size-3.5 text-muted-foreground" />
                   <SelectValue />
                 </SelectTrigger>
@@ -235,10 +242,62 @@ function TransactionFiltersBarInner({
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Horizontal scrollable Quick Date Presets + Desktop Sort */}
+            <div className="flex items-center gap-2">
+              <div className="flex w-full items-center overflow-x-auto no-scrollbar rounded-lg border border-border bg-muted/40 p-0.5 lg:w-auto">
+                {presets.map((preset) => {
+                  const active = isPresetActive(preset.key);
+                  return (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => navigateWith(getPresetRange(preset.key))}
+                      className={cn(
+                        "shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                        active
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="hidden md:block">
+                <Select
+                  value={filters.sort}
+                  onValueChange={(val) =>
+                    navigateWith({ sort: val as TransactionSortOption })
+                  }
+                >
+                  <SelectTrigger className="w-[168px]" aria-label="Sort by">
+                    <ArrowUpDown className="size-3.5 text-muted-foreground" />
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {(Object.keys(SORT_LABELS) as TransactionSortOption[]).map(
+                      (key) => (
+                        <SelectItem key={key} value={key}>
+                          {SORT_LABELS[key]}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </form>
 
-          {/* Filter Grid */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          {/* Advanced Filter Grid — collapsible on mobile, always shown on md+ */}
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6",
+              showMobileAdvanced ? "grid" : "hidden md:grid"
+            )}
+          >
             {/* Type */}
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">Type</Label>
@@ -322,7 +381,10 @@ function TransactionFiltersBarInner({
 
             {/* Date From */}
             <div className="space-y-1">
-              <Label htmlFor="filter-date-from" className="text-xs text-muted-foreground">
+              <Label
+                htmlFor="filter-date-from"
+                className="text-xs text-muted-foreground"
+              >
                 From Date
               </Label>
               <Input
@@ -335,7 +397,10 @@ function TransactionFiltersBarInner({
 
             {/* Date To */}
             <div className="space-y-1">
-              <Label htmlFor="filter-date-to" className="text-xs text-muted-foreground">
+              <Label
+                htmlFor="filter-date-to"
+                className="text-xs text-muted-foreground"
+              >
                 To Date
               </Label>
               <Input
@@ -379,141 +444,153 @@ function TransactionFiltersBarInner({
             </div>
           </div>
 
-          {/* Apply / Reset & Active Filter Chips */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeCount === 0 ? (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <SlidersHorizontal className="size-3.5" />
-                  Showing all transactions
-                </span>
-              ) : (
-                <>
-                  {filters.q && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>Search: &ldquo;{filters.q}&rdquo;</span>
-                      <button
-                        type="button"
-                        aria-label="Remove search filter"
-                        onClick={() => navigateWith({ q: undefined })}
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                  {filters.type !== "ALL" && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>Type: {filters.type}</span>
-                      <button
-                        type="button"
-                        aria-label="Remove type filter"
-                        onClick={() => navigateWith({ type: "ALL" })}
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                  {selectedWallet && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>Wallet: {selectedWallet.name}</span>
-                      <button
-                        type="button"
-                        aria-label="Remove wallet filter"
-                        onClick={() => navigateWith({ walletId: undefined })}
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                  {selectedCategory && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>
-                        Category: {selectedCategory.icon} {selectedCategory.name}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Remove category filter"
-                        onClick={() => navigateWith({ categoryId: undefined })}
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                  {(filters.dateFrom || filters.dateTo) && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>
-                        Date: {filters.dateFrom || "..."} →{" "}
-                        {filters.dateTo || "..."}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Remove date filter"
-                        onClick={() =>
-                          navigateWith({ dateFrom: undefined, dateTo: undefined })
-                        }
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                  {(filters.minAmount || filters.maxAmount) && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>
-                        Amount:{" "}
-                        {filters.minAmount ? formatIDR(filters.minAmount) : "0"}{" "}
-                        –{" "}
-                        {filters.maxAmount ? formatIDR(filters.maxAmount) : "∞"}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Remove amount filter"
-                        onClick={() =>
-                          navigateWith({
-                            minAmount: undefined,
-                            maxAmount: undefined,
-                          })
-                        }
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                  {filters.sort !== "date_desc" && (
-                    <Badge variant="secondary" className="gap-1 pr-1">
-                      <span>Sort: {SORT_LABELS[filters.sort]}</span>
-                      <button
-                        type="button"
-                        aria-label="Reset sort"
-                        onClick={() => navigateWith({ sort: "date_desc" })}
-                        className="rounded-full p-0.5 hover:bg-muted-foreground/20"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  )}
-                </>
-              )}
-            </div>
+          {/* Active Filter Chips + Apply / Reset */}
+          {(activeCount > 0 || showMobileAdvanced) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {filters.q && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>Search: &ldquo;{filters.q}&rdquo;</span>
+                    <button
+                      type="button"
+                      aria-label="Remove search filter"
+                      onClick={() => navigateWith({ q: undefined })}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+                {filters.type !== "ALL" && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>Type: {filters.type}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove type filter"
+                      onClick={() => navigateWith({ type: "ALL" })}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+                {selectedWallet && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>Wallet: {selectedWallet.name}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove wallet filter"
+                      onClick={() => navigateWith({ walletId: undefined })}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+                {selectedCategory && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>
+                      Category: {selectedCategory.icon} {selectedCategory.name}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Remove category filter"
+                      onClick={() => navigateWith({ categoryId: undefined })}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+                {(filters.dateFrom || filters.dateTo) && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>
+                      Date: {filters.dateFrom || "..."} →{" "}
+                      {filters.dateTo || "..."}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Remove date filter"
+                      onClick={() =>
+                        navigateWith({ dateFrom: undefined, dateTo: undefined })
+                      }
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+                {(filters.minAmount || filters.maxAmount) && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>
+                      Amount:{" "}
+                      {filters.minAmount ? formatIDR(filters.minAmount) : "0"} –{" "}
+                      {filters.maxAmount ? formatIDR(filters.maxAmount) : "∞"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Remove amount filter"
+                      onClick={() =>
+                        navigateWith({
+                          minAmount: undefined,
+                          maxAmount: undefined,
+                        })
+                      }
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+                {filters.sort !== "date_desc" && (
+                  <Badge variant="secondary" className="gap-1 pr-1">
+                    <span>Sort: {SORT_LABELS[filters.sort]}</span>
+                    <button
+                      type="button"
+                      aria-label="Reset sort"
+                      onClick={() => navigateWith({ sort: "date_desc" })}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                )}
+              </div>
 
-            <div className="flex items-center gap-2">
-              {activeCount > 0 && (
+              <div className="flex items-center gap-2 ml-auto">
+                {activeCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1.5 text-muted-foreground"
+                    onClick={handleResetAll}
+                  >
+                    <FilterX className="size-3.5" />
+                    Clear all
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
-                  className="gap-1.5 text-muted-foreground"
-                  onClick={handleResetAll}
+                  className="gap-1.5"
+                  onClick={() => handleApplyInputs()}
                 >
-                  <FilterX className="size-3.5" />
-                  Clear all
+                  <RotateCcw className="size-3.5" />
+                  Apply
                 </Button>
-              )}
+              </div>
+            </div>
+          )}
+
+          {/* Desktop Apply button when no active filters yet */}
+          {activeCount === 0 && !showMobileAdvanced && (
+            <div className="hidden items-center justify-between pt-0.5 md:flex">
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <SlidersHorizontal className="size-3.5" />
+                Showing all transactions
+              </span>
               <Button
                 type="button"
                 variant="secondary"
@@ -525,50 +602,50 @@ function TransactionFiltersBarInner({
                 Apply Filters
               </Button>
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
       {/* Filtered Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <Card size="sm">
-          <CardContent className="py-2.5">
+          <CardContent className="px-3 py-2.5">
             <p className="text-[11px] font-medium text-muted-foreground">
               Matching Results
             </p>
-            <p className="mt-0.5 text-base font-bold tabular-nums">
+            <p className="mt-0.5 truncate text-sm font-bold tabular-nums sm:text-base">
               {totalCount} {totalCount === 1 ? "item" : "items"}
             </p>
           </CardContent>
         </Card>
         <Card size="sm">
-          <CardContent className="py-2.5">
+          <CardContent className="px-3 py-2.5">
             <p className="text-[11px] font-medium text-muted-foreground">
               Filtered Income
             </p>
-            <p className="mt-0.5 text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+            <p className="mt-0.5 truncate text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums sm:text-base">
               +{formatIDR(summary.totalIncome)}
             </p>
           </CardContent>
         </Card>
         <Card size="sm">
-          <CardContent className="py-2.5">
+          <CardContent className="px-3 py-2.5">
             <p className="text-[11px] font-medium text-muted-foreground">
               Filtered Expense
             </p>
-            <p className="mt-0.5 text-base font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+            <p className="mt-0.5 truncate text-sm font-semibold text-rose-600 dark:text-rose-400 tabular-nums sm:text-base">
               -{formatIDR(summary.totalExpense)}
             </p>
           </CardContent>
         </Card>
         <Card size="sm">
-          <CardContent className="py-2.5">
+          <CardContent className="px-3 py-2.5">
             <p className="text-[11px] font-medium text-muted-foreground">
               Net Cash Flow
             </p>
             <p
               className={cn(
-                "mt-0.5 text-base font-semibold tabular-nums",
+                "mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base",
                 summary.net >= 0
                   ? "text-foreground"
                   : "text-rose-600 dark:text-rose-400"

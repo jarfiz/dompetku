@@ -2,7 +2,7 @@
 
 import { Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { deleteCategory } from "@/actions/categories";
 import { CategoryDialog } from "@/components/categories/category-dialog";
@@ -33,8 +33,14 @@ export function CategoryList({ categories }: { categories: Category[] }) {
   );
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const expenseCategories = categories.filter((c) => c.type === "EXPENSE");
-  const incomeCategories = categories.filter((c) => c.type === "INCOME");
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.type === "EXPENSE"),
+    [categories]
+  );
+  const incomeCategories = useMemo(
+    () => categories.filter((c) => c.type === "INCOME"),
+    [categories]
+  );
 
   const handleCreate = (type: CategoryType = activeTab) => {
     setEditingCategory(null);
@@ -154,14 +160,14 @@ export function CategoryList({ categories }: { categories: Category[] }) {
         onValueChange={(value) => setActiveTab(value as CategoryType)}
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList>
-            <TabsTrigger value="EXPENSE" className="gap-2">
+          <TabsList className="w-full sm:w-auto">
+            <TabsTrigger value="EXPENSE" className="flex-1 gap-2 sm:flex-none">
               Expense
               <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
                 {expenseCategories.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="INCOME" className="gap-2">
+            <TabsTrigger value="INCOME" className="flex-1 gap-2 sm:flex-none">
               Income
               <Badge variant="secondary" className="px-1.5 py-0 text-[11px]">
                 {incomeCategories.length}
@@ -169,7 +175,7 @@ export function CategoryList({ categories }: { categories: Category[] }) {
             </TabsTrigger>
           </TabsList>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
             <ExportExcelButton
               variant="single"
               scope="categories"

@@ -87,10 +87,12 @@ export default function TransactionsPage({
   searchParams: SearchParamsPromise;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Transactions</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+          Transactions
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">
           Filter by wallet, category, date range, amount, or keyword to inspect
           your financial activity.
         </p>

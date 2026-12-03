@@ -1,6 +1,7 @@
 "use client";
 
 import { BarChart3 } from "lucide-react";
+import { useMemo } from "react";
 import {
   Bar,
   BarChart,
@@ -64,7 +65,7 @@ function CashFlowTooltip({ active, label, payload }: CustomTooltipProps) {
             {formatIDR(point.expense)}
           </span>
         </div>
-        <div className="mt-1 border-t border-border pt-1 flex items-center justify-between gap-6">
+        <div className="mt-1 flex items-center justify-between gap-6 border-t border-border pt-1">
           <span className="text-muted-foreground">Net</span>
           <span className="font-semibold text-foreground tabular-nums">
             {point.net >= 0 ? "+" : ""}
@@ -77,21 +78,24 @@ function CashFlowTooltip({ active, label, payload }: CustomTooltipProps) {
 }
 
 export function CashFlowChart({ data }: { data: MonthlyCashFlowPoint[] }) {
-  const hasAnyActivity = data.some((d) => d.income > 0 || d.expense > 0);
+  const hasAnyActivity = useMemo(
+    () => data.some((d) => d.income > 0 || d.expense > 0),
+    [data]
+  );
 
   return (
     <Card className="h-full">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+      <CardHeader className="flex flex-col gap-2 space-y-0 pb-3 sm:flex-row sm:items-center sm:justify-between sm:pb-4">
         <div>
           <CardTitle className="text-base font-semibold">
             Monthly Cash Flow
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-xs sm:text-sm">
             Income vs. expenses over the last {data.length} months (transfers
             excluded)
           </CardDescription>
         </div>
-        <div className="hidden items-center gap-4 text-xs text-muted-foreground sm:flex">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="size-2.5 rounded-xs bg-emerald-500" />
             Income
@@ -104,7 +108,7 @@ export function CashFlowChart({ data }: { data: MonthlyCashFlowPoint[] }) {
       </CardHeader>
       <CardContent>
         {!hasAnyActivity ? (
-          <div className="flex h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-border text-center px-4">
+          <div className="flex h-[220px] flex-col items-center justify-center rounded-lg border border-dashed border-border px-4 text-center sm:h-[280px]">
             <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-muted">
               <BarChart3 className="size-5 text-muted-foreground" />
             </div>
@@ -115,11 +119,11 @@ export function CashFlowChart({ data }: { data: MonthlyCashFlowPoint[] }) {
             </p>
           </div>
         ) : (
-          <div className="h-[280px] w-full">
-            <ResponsiveContainer width="100%" height={280} minWidth={0}>
+          <div className="h-[220px] w-full sm:h-[280px]">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart
                 data={data}
-                margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
+                margin={{ top: 8, right: 6, left: -4, bottom: 0 }}
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
@@ -130,14 +134,14 @@ export function CashFlowChart({ data }: { data: MonthlyCashFlowPoint[] }) {
                   dataKey="label"
                   tickLine={false}
                   axisLine={false}
-                  fontSize={12}
+                  fontSize={11}
                   className="fill-muted-foreground"
                 />
                 <YAxis
                   tickLine={false}
                   axisLine={false}
-                  fontSize={11}
-                  width={76}
+                  fontSize={10}
+                  width={58}
                   tickFormatter={(value: number) => formatCompactIDR(value)}
                   className="fill-muted-foreground"
                 />
@@ -150,14 +154,14 @@ export function CashFlowChart({ data }: { data: MonthlyCashFlowPoint[] }) {
                   name="Income"
                   fill="#10b981"
                   radius={[4, 4, 0, 0]}
-                  maxBarSize={32}
+                  maxBarSize={28}
                 />
                 <Bar
                   dataKey="expense"
                   name="Expense"
                   fill="#f43f5e"
                   radius={[4, 4, 0, 0]}
-                  maxBarSize={32}
+                  maxBarSize={28}
                 />
               </BarChart>
             </ResponsiveContainer>

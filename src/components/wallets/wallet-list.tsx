@@ -10,7 +10,7 @@ import {
   Wallet as WalletIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { deleteWallet } from "@/actions/wallets";
 import { ExportExcelButton } from "@/components/export/export-excel-button";
@@ -76,13 +76,21 @@ export function WalletList({ wallets }: { wallets: Wallet[] }) {
   const [deletingWallet, setDeletingWallet] = useState<Wallet | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const totalBalance = wallets.reduce((sum, w) => sum + toNumber(w.balance), 0);
-  const cashTotal = wallets
-    .filter((w) => w.type === "CASH")
-    .reduce((sum, w) => sum + toNumber(w.balance), 0);
-  const digitalTotal = wallets
-    .filter((w) => w.type !== "CASH")
-    .reduce((sum, w) => sum + toNumber(w.balance), 0);
+  const { totalBalance, cashTotal, digitalTotal } = useMemo(() => {
+    let total = 0;
+    let cash = 0;
+    let digital = 0;
+    for (const w of wallets) {
+      const bal = toNumber(w.balance);
+      total += bal;
+      if (w.type === "CASH") {
+        cash += bal;
+      } else {
+        digital += bal;
+      }
+    }
+    return { totalBalance: total, cashTotal: cash, digitalTotal: digital };
+  }, [wallets]);
 
   const handleCreate = () => {
     setEditingWallet(null);
@@ -114,35 +122,41 @@ export function WalletList({ wallets }: { wallets: Wallet[] }) {
   return (
     <div className="space-y-6">
       {/* Top Action & Summary Row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-          <Card size="sm">
+      <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+          <Card size="sm" className="col-span-2 sm:col-span-1">
             <CardHeader className="pb-1">
-              <CardDescription>Total Across Wallets</CardDescription>
-              <CardTitle className="text-lg font-bold tabular-nums">
+              <CardDescription className="text-xs">
+                Total Across Wallets
+              </CardDescription>
+              <CardTitle className="truncate text-lg font-bold tabular-nums sm:text-xl">
                 {formatIDR(totalBalance)}
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card size="sm">
+          <Card size="sm" className="col-span-1">
             <CardHeader className="pb-1">
-              <CardDescription>Physical Cash</CardDescription>
-              <CardTitle className="text-lg font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              <CardDescription className="truncate text-xs">
+                Physical Cash
+              </CardDescription>
+              <CardTitle className="truncate text-base font-semibold text-amber-600 dark:text-amber-400 tabular-nums sm:text-lg">
                 {formatIDR(cashTotal)}
               </CardTitle>
             </CardHeader>
           </Card>
-          <Card size="sm">
+          <Card size="sm" className="col-span-1">
             <CardHeader className="pb-1">
-              <CardDescription>Digital (Bank &amp; E-Wallet)</CardDescription>
-              <CardTitle className="text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <CardDescription className="truncate text-xs">
+                Digital Money
+              </CardDescription>
+              <CardTitle className="truncate text-base font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums sm:text-lg">
                 {formatIDR(digitalTotal)}
               </CardTitle>
             </CardHeader>
           </Card>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
           <ExportExcelButton
             variant="single"
             scope="wallets"

@@ -115,7 +115,7 @@ export function RecentActivityTable({
   viewAllHref,
 }: RecentActivityTableProps) {
   const router = useRouter();
-  const { openTransactionModal } = useUIStore();
+  const openTransactionModal = useUIStore((s) => s.openTransactionModal);
   const effectiveFilters: Partial<TransactionFilters> = filters ?? {
     type: activeType,
   };
@@ -158,15 +158,19 @@ export function RecentActivityTable({
 
   return (
     <Card>
-      <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <CardTitle className="text-base font-semibold">{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
+          {description && (
+            <CardDescription className="text-xs sm:text-sm">
+              {description}
+            </CardDescription>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {showFilters && (
-            <div className="flex items-center rounded-lg border border-border bg-muted/40 p-0.5">
+            <div className="flex max-w-full items-center overflow-x-auto no-scrollbar rounded-lg border border-border bg-muted/40 p-0.5">
               {FILTER_OPTIONS.map((opt) => {
                 const active = activeType === opt.value;
                 return (
@@ -177,7 +181,7 @@ export function RecentActivityTable({
                       type: opt.value,
                     })}
                     className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                      "shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       active
                         ? "bg-background text-foreground shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
@@ -210,7 +214,7 @@ export function RecentActivityTable({
 
       <CardContent>
         {data.items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-12 text-center">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-10 text-center sm:py-12">
             <div className="mb-3 flex size-11 items-center justify-center rounded-full bg-muted">
               <ReceiptText className="size-5 text-muted-foreground" />
             </div>
@@ -231,12 +235,107 @@ export function RecentActivityTable({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-lg border border-border overflow-x-auto">
+            {/* Mobile Compact Card List */}
+            <div className="divide-y divide-border rounded-lg border border-border sm:hidden">
+              {data.items.map((tx) => {
+                const style = getAmountStyle(tx.type);
+                const TypeIcon = style.icon;
+                const walletLabel =
+                  tx.type === "TRANSFER"
+                    ? `${tx.walletName} → ${tx.toWalletName ?? "Wallet"}`
+                    : tx.walletName;
+
+                return (
+                  <div
+                    key={tx.id}
+                    className="flex items-start justify-between gap-3 p-3"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <div
+                        className={cn(
+                          "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg",
+                          style.iconBg
+                        )}
+                      >
+                        {tx.type === "TRANSFER" ? (
+                          <TypeIcon className="size-4" />
+                        ) : tx.categoryIcon ? (
+                          <span className="text-base leading-none">
+                            {tx.categoryIcon}
+                          </span>
+                        ) : (
+                          <TypeIcon className="size-4" />
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {tx.type === "TRANSFER" ? (
+                            <Badge
+                              variant="outline"
+                              className="border-blue-500/30 bg-blue-500/10 px-1.5 py-0 text-[10px] text-blue-700 dark:text-blue-400"
+                            >
+                              Transfer
+                            </Badge>
+                          ) : (
+                            <span className="truncate text-sm font-medium">
+                              {tx.categoryName || "Uncategorized"}
+                            </span>
+                          )}
+                        </div>
+                        {tx.note && (
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {tx.note}
+                          </p>
+                        )}
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {formatDate(tx.date)} • {walletLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={cn(
+                          "text-sm font-semibold tabular-nums whitespace-nowrap",
+                          style.textClass
+                        )}
+                      >
+                        {style.prefix}
+                        {formatIDR(tx.amount)}
+                      </span>
+                      <div className="flex items-center gap-0.5">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Edit transaction"
+                          onClick={() => handleEdit(tx)}
+                        >
+                          <Pencil className="size-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label="Delete transaction"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => setDeletingTx(tx)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto rounded-lg border border-border sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Activity</TableHead>
-                    <TableHead className="hidden sm:table-cell">Wallet</TableHead>
+                    <TableHead>Wallet</TableHead>
                     <TableHead className="hidden md:table-cell">Date</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="w-[84px] text-right">
@@ -275,7 +374,7 @@ export function RecentActivityTable({
                                 {tx.type === "TRANSFER" ? (
                                   <Badge
                                     variant="outline"
-                                    className="border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400 text-[11px]"
+                                    className="border-blue-500/30 bg-blue-500/10 text-[11px] text-blue-700 dark:text-blue-400"
                                   >
                                     Transfer
                                   </Badge>
@@ -293,16 +392,13 @@ export function RecentActivityTable({
                                     : tx.walletName}
                               </p>
                               <p className="mt-0.5 text-[11px] text-muted-foreground md:hidden">
-                                {formatDate(tx.date)} •{" "}
-                                {tx.type === "TRANSFER"
-                                  ? `${tx.walletName} → ${tx.toWalletName ?? "Wallet"}`
-                                  : tx.walletName}
+                                {formatDate(tx.date)}
                               </p>
                             </div>
                           </div>
                         </TableCell>
 
-                        <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">
+                        <TableCell className="text-sm text-muted-foreground">
                           {tx.type === "TRANSFER" ? (
                             <span className="inline-flex items-center gap-1 text-foreground/90">
                               <span>{tx.walletName}</span>
@@ -314,13 +410,13 @@ export function RecentActivityTable({
                           )}
                         </TableCell>
 
-                        <TableCell className="hidden md:table-cell text-sm text-muted-foreground whitespace-nowrap">
+                        <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground md:table-cell">
                           {formatDate(tx.date)}
                         </TableCell>
 
                         <TableCell
                           className={cn(
-                            "text-right text-sm font-semibold tabular-nums whitespace-nowrap",
+                            "whitespace-nowrap text-right text-sm font-semibold tabular-nums",
                             style.textClass
                           )}
                         >
@@ -357,56 +453,64 @@ export function RecentActivityTable({
             </div>
 
             {/* Pagination Footer */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
-              <p>
-                Page <span className="font-medium text-foreground">{data.page}</span>{" "}
-                of{" "}
-                <span className="font-medium text-foreground">
-                  {data.totalPages}
-                </span>{" "}
-                ({data.totalCount}{" "}
-                {data.totalCount === 1 ? "transaction" : "transactions"})
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              {data.page > 1 ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    href={buildTransactionFilterHref(basePath, effectiveFilters, {
+                      page: data.page - 1,
+                    })}
+                    className="gap-1"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                    <span className="hidden sm:inline">Previous</span>
+                    <span className="sm:hidden">Prev</span>
+                  </Link>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" disabled className="gap-1">
+                  <ChevronLeft className="size-3.5" />
+                  <span className="hidden sm:inline">Previous</span>
+                  <span className="sm:hidden">Prev</span>
+                </Button>
+              )}
+
+              <p className="text-center tabular-nums">
+                <span className="sm:hidden">
+                  {data.page} / {data.totalPages} ({data.totalCount})
+                </span>
+                <span className="hidden sm:inline">
+                  Page{" "}
+                  <span className="font-medium text-foreground">
+                    {data.page}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-medium text-foreground">
+                    {data.totalPages}
+                  </span>{" "}
+                  ({data.totalCount}{" "}
+                  {data.totalCount === 1 ? "transaction" : "transactions"})
+                </span>
               </p>
 
-              <div className="flex items-center gap-2">
-                {data.page > 1 ? (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      href={buildTransactionFilterHref(basePath, effectiveFilters, {
-                        page: data.page - 1,
-                      })}
-                      className="gap-1"
-                    >
-                      <ChevronLeft className="size-3.5" />
-                      Previous
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled className="gap-1">
-                    <ChevronLeft className="size-3.5" />
-                    Previous
-                  </Button>
-                )}
-
-                {data.page < data.totalPages ? (
-                  <Button variant="outline" size="sm" asChild>
-                    <Link
-                      href={buildTransactionFilterHref(basePath, effectiveFilters, {
-                        page: data.page + 1,
-                      })}
-                      className="gap-1"
-                    >
-                      Next
-                      <ChevronRight className="size-3.5" />
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" disabled className="gap-1">
+              {data.page < data.totalPages ? (
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    href={buildTransactionFilterHref(basePath, effectiveFilters, {
+                      page: data.page + 1,
+                    })}
+                    className="gap-1"
+                  >
                     Next
                     <ChevronRight className="size-3.5" />
-                  </Button>
-                )}
-              </div>
+                  </Link>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" disabled className="gap-1">
+                  Next
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              )}
             </div>
           </div>
         )}

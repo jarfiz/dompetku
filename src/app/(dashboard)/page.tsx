@@ -197,12 +197,12 @@ export default function DashboardPage({
   searchParams: SearchParamsPromise;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
           Financial Overview
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground sm:text-sm">
           Real-time net worth, liquidity split, and monthly cash flow.
         </p>
       </div>

@@ -28,10 +28,12 @@ function CategoriesSkeleton() {
 
 export default function CategoriesPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Categories</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+          Categories
+        </h1>
+        <p className="text-xs text-muted-foreground sm:text-sm">
           Create custom income and expense categories with icons and color tags.
         </p>
       </div>
