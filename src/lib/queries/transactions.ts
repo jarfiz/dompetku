@@ -1,5 +1,17 @@
 import "server-only";
-import { and, count, desc, eq } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
@@ -8,6 +20,11 @@ import {
   transactions,
   wallets,
 } from "@/db/schema";
+import type {
+  TransactionFilters,
+  TransactionSortOption,
+} from "@/lib/filters/transactions";
+import { toNumber } from "@/lib/format";
 
 export interface TransactionListItem {
   id: string;
@@ -26,29 +43,100 @@ export interface TransactionListItem {
   date: Date;
 }
 
+export interface FilteredTransactionSummary {
+  totalIncome: number;
+  totalExpense: number;
+  totalTransfer: number;
+  net: number;
+}
+
 export interface PaginatedTransactions {
   items: TransactionListItem[];
   totalCount: number;
   totalPages: number;
   page: number;
   pageSize: number;
+  summary: FilteredTransactionSummary;
 }
+
+const toWallets = alias(wallets, "to_wallets");
 
 function buildTransactionWhereClause(
   userId: string,
-  type?: TransactionType | "ALL"
-) {
-  const typeFilter = type && type !== "ALL" ? type : undefined;
-  return typeFilter
-    ? and(eq(transactions.userId, userId), eq(transactions.type, typeFilter))
-    : eq(transactions.userId, userId);
+  filters?: Partial<TransactionFilters>
+): SQL | undefined {
+  const conditions: SQL[] = [eq(transactions.userId, userId)];
+
+  if (filters?.type && filters.type !== "ALL") {
+    conditions.push(eq(transactions.type, filters.type));
+  }
+
+  if (filters?.walletId) {
+    const walletMatch = or(
+      eq(transactions.walletId, filters.walletId),
+      eq(transactions.toWalletId, filters.walletId)
+    );
+    if (walletMatch) conditions.push(walletMatch);
+  }
+
+  if (filters?.categoryId && filters?.type !== "TRANSFER") {
+    conditions.push(eq(transactions.categoryId, filters.categoryId));
+  }
+
+  if (filters?.dateFrom) {
+    conditions.push(
+      gte(transactions.date, new Date(`${filters.dateFrom}T00:00:00`))
+    );
+  }
+
+  if (filters?.dateTo) {
+    conditions.push(
+      lte(transactions.date, new Date(`${filters.dateTo}T23:59:59.999`))
+    );
+  }
+
+  if (filters?.minAmount) {
+    const minStr = Number(filters.minAmount).toFixed(2);
+    conditions.push(sql`${transactions.amount} >= ${minStr}::numeric`);
+  }
+
+  if (filters?.maxAmount) {
+    const maxStr = Number(filters.maxAmount).toFixed(2);
+    conditions.push(sql`${transactions.amount} <= ${maxStr}::numeric`);
+  }
+
+  if (filters?.q?.trim()) {
+    const pattern = `%${filters.q.trim()}%`;
+    const searchMatch = or(
+      ilike(transactions.note, pattern),
+      ilike(wallets.name, pattern),
+      ilike(toWallets.name, pattern),
+      ilike(categories.name, pattern)
+    );
+    if (searchMatch) conditions.push(searchMatch);
+  }
+
+  return and(...conditions);
+}
+
+function getOrderByColumns(sort: TransactionSortOption = "date_desc") {
+  switch (sort) {
+    case "date_asc":
+      return [asc(transactions.date), asc(transactions.createdAt)];
+    case "amount_desc":
+      return [desc(transactions.amount), desc(transactions.date)];
+    case "amount_asc":
+      return [asc(transactions.amount), desc(transactions.date)];
+    case "date_desc":
+    default:
+      return [desc(transactions.date), desc(transactions.createdAt)];
+  }
 }
 
 function createTransactionBaseQuery(
-  whereClause: ReturnType<typeof buildTransactionWhereClause>
+  whereClause: SQL | undefined,
+  sort: TransactionSortOption = "date_desc"
 ) {
-  const toWallets = alias(wallets, "to_wallets");
-
   return db
     .select({
       id: transactions.id,
@@ -71,34 +159,44 @@ function createTransactionBaseQuery(
     .leftJoin(toWallets, eq(transactions.toWalletId, toWallets.id))
     .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .where(whereClause)
-    .orderBy(desc(transactions.date), desc(transactions.createdAt));
+    .orderBy(...getOrderByColumns(sort));
 }
 
 export async function getPaginatedTransactions(
   userId: string,
-  options?: {
-    page?: number;
+  options?: Partial<TransactionFilters> & {
     pageSize?: number;
-    type?: TransactionType | "ALL";
   }
 ): Promise<PaginatedTransactions> {
   const pageSize = Math.max(1, Math.min(options?.pageSize ?? 10, 50));
   const requestedPage = Math.max(1, options?.page ?? 1);
-  const whereClause = buildTransactionWhereClause(userId, options?.type);
+  const whereClause = buildTransactionWhereClause(userId, options);
 
-  const [{ total }] = await db
-    .select({ total: count() })
+  const [agg] = await db
+    .select({
+      total: count(),
+      totalIncome: sql<string>`coalesce(sum(case when ${transactions.type} = 'INCOME' then ${transactions.amount} else 0 end), 0)`,
+      totalExpense: sql<string>`coalesce(sum(case when ${transactions.type} = 'EXPENSE' then ${transactions.amount} else 0 end), 0)`,
+      totalTransfer: sql<string>`coalesce(sum(case when ${transactions.type} = 'TRANSFER' then ${transactions.amount} else 0 end), 0)`,
+    })
     .from(transactions)
+    .innerJoin(wallets, eq(transactions.walletId, wallets.id))
+    .leftJoin(toWallets, eq(transactions.toWalletId, toWallets.id))
+    .leftJoin(categories, eq(transactions.categoryId, categories.id))
     .where(whereClause);
 
-  const totalCount = Number(total ?? 0);
+  const totalCount = Number(agg?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const safePage = Math.min(requestedPage, totalPages);
   const offset = (safePage - 1) * pageSize;
 
-  const rows = await createTransactionBaseQuery(whereClause)
+  const rows = await createTransactionBaseQuery(whereClause, options?.sort)
     .limit(pageSize)
     .offset(offset);
+
+  const totalIncome = toNumber(agg?.totalIncome);
+  const totalExpense = toNumber(agg?.totalExpense);
+  const totalTransfer = toNumber(agg?.totalTransfer);
 
   return {
     items: rows,
@@ -106,13 +204,19 @@ export async function getPaginatedTransactions(
     totalPages,
     page: safePage,
     pageSize,
+    summary: {
+      totalIncome,
+      totalExpense,
+      totalTransfer,
+      net: totalIncome - totalExpense,
+    },
   };
 }
 
 export async function getAllTransactionsForExport(
   userId: string,
-  type?: TransactionType | "ALL"
+  filters?: Partial<TransactionFilters>
 ): Promise<TransactionListItem[]> {
-  const whereClause = buildTransactionWhereClause(userId, type);
-  return createTransactionBaseQuery(whereClause);
+  const whereClause = buildTransactionWhereClause(userId, filters);
+  return createTransactionBaseQuery(whereClause, filters?.sort);
 }

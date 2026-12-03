@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import type { TransactionType } from "@/db/schema";
 import { buildExcelWorkbookBuffer, type ExportScope } from "@/lib/export/excel";
+import { parseTransactionFilters } from "@/lib/filters/transactions";
 import { toDateInputValue } from "@/lib/format";
 import {
   getDashboardSummary,
@@ -24,13 +24,6 @@ function parseScope(raw: string | null): ExportScope {
   return "all";
 }
 
-function parseTransactionType(raw: string | null): TransactionType | "ALL" {
-  if (raw === "INCOME" || raw === "EXPENSE" || raw === "TRANSFER") {
-    return raw;
-  }
-  return "ALL";
-}
-
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) {
@@ -39,7 +32,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = request.nextUrl;
   const scope = parseScope(searchParams.get("scope"));
-  const txType = parseTransactionType(searchParams.get("type"));
+  const txFilters = parseTransactionFilters(searchParams);
   const userId = session.user.id;
 
   const [summary, cashFlow, transactions, wallets, categories] =
@@ -48,9 +41,11 @@ export async function GET(request: NextRequest) {
       scope === "all"
         ? getMonthlyCashFlow(userId, 6)
         : Promise.resolve(undefined),
-      scope === "all" || scope === "transactions"
-        ? getAllTransactionsForExport(userId, txType)
-        : Promise.resolve(undefined),
+      scope === "all"
+        ? getAllTransactionsForExport(userId)
+        : scope === "transactions"
+          ? getAllTransactionsForExport(userId, txFilters)
+          : Promise.resolve(undefined),
       scope === "all" || scope === "wallets"
         ? getUserWallets(userId)
         : Promise.resolve(undefined),
@@ -74,8 +69,8 @@ export async function GET(request: NextRequest) {
 
   const dateStamp = toDateInputValue(new Date());
   const typeSuffix =
-    scope === "transactions" && txType !== "ALL"
-      ? `-${txType.toLowerCase()}`
+    scope === "transactions" && txFilters.type !== "ALL"
+      ? `-${txFilters.type.toLowerCase()}`
       : "";
   const filename = `dompetku-${scope}${typeSuffix}-${dateStamp}.xlsx`;
 
