@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { deleteWallet } from "@/actions/wallets";
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -141,10 +142,18 @@ export function WalletList({ wallets }: { wallets: Wallet[] }) {
           </Card>
         </div>
 
-        <Button onClick={handleCreate} className="shrink-0 gap-2 self-start sm:self-center">
-          <Plus className="size-4" />
-          Add Wallet
-        </Button>
+        <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
+          <ExportExcelButton
+            variant="single"
+            scope="wallets"
+            label="Export .xlsx"
+            size="default"
+          />
+          <Button onClick={handleCreate} className="gap-2">
+            <Plus className="size-4" />
+            Add Wallet
+          </Button>
+        </div>
       </div>
 
       {/* Wallet Cards */}

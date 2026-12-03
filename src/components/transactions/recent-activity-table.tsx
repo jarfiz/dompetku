@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { deleteTransaction } from "@/actions/transactions";
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -185,6 +186,15 @@ export function RecentActivityTable({
                 );
               })}
             </div>
+          )}
+
+          {showFilters && (
+            <ExportExcelButton
+              variant="single"
+              scope="transactions"
+              transactionType={activeType}
+              label="Export .xlsx"
+            />
           )}
 
           {viewAllHref && (

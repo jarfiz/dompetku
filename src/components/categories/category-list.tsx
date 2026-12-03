@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { deleteCategory } from "@/actions/categories";
 import { CategoryDialog } from "@/components/categories/category-dialog";
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -168,10 +169,18 @@ export function CategoryList({ categories }: { categories: Category[] }) {
             </TabsTrigger>
           </TabsList>
 
-          <Button onClick={() => handleCreate(activeTab)} className="gap-2 self-start sm:self-auto">
-            <Plus className="size-4" />
-            Add Category
-          </Button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <ExportExcelButton
+              variant="single"
+              scope="categories"
+              label="Export .xlsx"
+              size="default"
+            />
+            <Button onClick={() => handleCreate(activeTab)} className="gap-2">
+              <Plus className="size-4" />
+              Add Category
+            </Button>
+          </div>
         </div>
 
         <TabsContent value="EXPENSE" className="mt-4">

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -153,6 +154,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <ExportExcelButton variant="dropdown" />
             <Button
               size="sm"
               className="gap-1.5"
