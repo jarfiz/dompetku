@@ -16,6 +16,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   categories,
+  type Currency,
   type TransactionType,
   transactions,
   wallets,
@@ -30,6 +31,9 @@ export interface TransactionListItem {
   id: string;
   type: TransactionType;
   amount: string;
+  currency: Currency;
+  originalAmount: string | null;
+  exchangeRate: string | null;
   walletId: string;
   walletName: string;
   walletType: "CASH" | "BANK" | "E_WALLET";
@@ -142,6 +146,9 @@ function createTransactionBaseQuery(
       id: transactions.id,
       type: transactions.type,
       amount: transactions.amount,
+      currency: transactions.currency,
+      originalAmount: transactions.originalAmount,
+      exchangeRate: transactions.exchangeRate,
       walletId: transactions.walletId,
       walletName: wallets.name,
       walletType: wallets.type,

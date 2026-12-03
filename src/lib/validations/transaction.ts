@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const TRANSACTION_TYPES = ["INCOME", "EXPENSE", "TRANSFER"] as const;
+export const CURRENCIES = ["IDR", "USD"] as const;
 
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,6 +10,9 @@ export const transactionFormSchema = z
   .object({
     type: z.enum(TRANSACTION_TYPES, {
       message: "Please select a transaction type.",
+    }),
+    currency: z.enum(CURRENCIES, {
+      message: "Please select a currency.",
     }),
     amount: z
       .string()
@@ -22,6 +26,7 @@ export const transactionFormSchema = z
         const num = Number(val);
         return num <= 999_999_999_999.99;
       }, "Amount exceeds the maximum supported value."),
+    exchangeRate: z.string().trim().optional().nullable(),
     walletId: z
       .string()
       .trim()
@@ -43,6 +48,32 @@ export const transactionFormSchema = z
       .nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.currency === "USD") {
+      const rate = Number(data.exchangeRate);
+      if (!data.exchangeRate || !Number.isFinite(rate) || rate <= 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["exchangeRate"],
+          message: "Exchange rate must be greater than 0.",
+        });
+      } else if (rate > 1_000_000) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["exchangeRate"],
+          message: "Exchange rate exceeds the maximum supported value.",
+        });
+      } else {
+        const converted = Number(data.amount) * rate;
+        if (!Number.isFinite(converted) || converted > 999_999_999_999.99) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["amount"],
+            message: "Converted IDR amount exceeds the maximum supported value.",
+          });
+        }
+      }
+    }
+
     if (data.type === "TRANSFER") {
       if (!data.toWalletId || !uuidRegex.test(data.toWalletId)) {
         ctx.addIssue({

@@ -40,6 +40,26 @@ function parseTransactionDate(dateStr: string): Date {
   return new Date(dateStr);
 }
 
+function resolveTransactionAmounts(data: TransactionFormInput) {
+  if (data.currency === "USD") {
+    const usdAmount = Number(data.amount);
+    const rate = Number(data.exchangeRate);
+    return {
+      currency: "USD" as const,
+      originalAmount: toNumericString(usdAmount),
+      exchangeRate: toNumericString(rate),
+      amount: toNumericString(usdAmount * rate),
+    };
+  }
+
+  return {
+    currency: "IDR" as const,
+    originalAmount: null,
+    exchangeRate: null,
+    amount: toNumericString(data.amount),
+  };
+}
+
 async function applyWalletDelta(
   tx: DbTx,
   userId: string,
@@ -145,7 +165,8 @@ export async function createTransaction(
   }
 
   const data = parsed.data;
-  const formattedAmount = toNumericString(data.amount);
+  const { amount: formattedAmount, currency, originalAmount, exchangeRate } =
+    resolveTransactionAmounts(data);
   const toWalletId = data.type === "TRANSFER" ? data.toWalletId ?? null : null;
   const categoryId = data.type === "TRANSFER" ? null : data.categoryId ?? null;
   const note = data.note?.trim() || null;
@@ -163,6 +184,9 @@ export async function createTransaction(
         userId: session.user.id,
         type: data.type,
         amount: formattedAmount,
+        currency,
+        originalAmount,
+        exchangeRate,
         walletId: data.walletId,
         toWalletId,
         categoryId,
@@ -206,7 +230,8 @@ export async function updateTransaction(
   }
 
   const data = parsed.data;
-  const formattedAmount = toNumericString(data.amount);
+  const { amount: formattedAmount, currency, originalAmount, exchangeRate } =
+    resolveTransactionAmounts(data);
   const toWalletId = data.type === "TRANSFER" ? data.toWalletId ?? null : null;
   const categoryId = data.type === "TRANSFER" ? null : data.categoryId ?? null;
   const note = data.note?.trim() || null;
@@ -245,6 +270,9 @@ export async function updateTransaction(
       .set({
         type: data.type,
         amount: formattedAmount,
+        currency,
+        originalAmount,
+        exchangeRate,
         walletId: data.walletId,
         toWalletId,
         categoryId,

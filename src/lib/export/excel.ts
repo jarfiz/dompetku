@@ -25,6 +25,7 @@ export interface ExcelExportInput {
 }
 
 const IDR_NUM_FMT = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
+const USD_NUM_FMT = "$#,##0.00;-$#,##0.00;$0.00";
 const DATE_NUM_FMT = "yyyy-mm-dd";
 
 const HEADER_FILL: ExcelJS.Fill = {
@@ -218,6 +219,9 @@ function addTransactionsSheet(
     { key: "category", width: 22 },
     { key: "wallet", width: 22 },
     { key: "toWallet", width: 22 },
+    { key: "currency", width: 11 },
+    { key: "originalAmount", width: 18 },
+    { key: "exchangeRate", width: 20 },
     { key: "amount", width: 20 },
     { key: "impact", width: 22 },
     { key: "note", width: 38 },
@@ -229,19 +233,28 @@ function addTransactionsSheet(
     "Category",
     "Wallet",
     "Destination Wallet",
+    "Currency",
+    "Original Amount",
+    "Exchange Rate (IDR)",
     "Amount (IDR)",
     "Cash Flow Impact (IDR)",
     "Note",
   ]);
-  styleHeaderRow(headerRow, 8);
-  headerRow.getCell(6).alignment = { vertical: "middle", horizontal: "right" };
+  styleHeaderRow(headerRow, 11);
   headerRow.getCell(7).alignment = { vertical: "middle", horizontal: "right" };
+  headerRow.getCell(8).alignment = { vertical: "middle", horizontal: "right" };
+  headerRow.getCell(9).alignment = { vertical: "middle", horizontal: "right" };
+  headerRow.getCell(10).alignment = { vertical: "middle", horizontal: "right" };
 
   let totalIncome = 0;
   let totalExpense = 0;
 
   items.forEach((tx, idx) => {
     const amount = toNumber(tx.amount);
+    const isUsd = tx.currency === "USD" && tx.originalAmount != null;
+    const origAmount = isUsd ? toNumber(tx.originalAmount) : amount;
+    const exRate =
+      isUsd && tx.exchangeRate != null ? toNumber(tx.exchangeRate) : null;
     const impact =
       tx.type === "INCOME" ? amount : tx.type === "EXPENSE" ? -amount : 0;
 
@@ -263,12 +276,15 @@ function addTransactionsSheet(
       categoryLabel,
       sanitizeExcelText(tx.walletName),
       tx.type === "TRANSFER" ? sanitizeExcelText(tx.toWalletName) : "",
+      tx.currency ?? "IDR",
+      origAmount,
+      exRate ?? "",
       amount,
       impact,
       sanitizeExcelText(tx.note),
     ]);
 
-    styleDataRow(row, 8, idx % 2 === 1);
+    styleDataRow(row, 11, idx % 2 === 1);
 
     const dateCell = row.getCell(1);
     dateCell.numFmt = DATE_NUM_FMT;
@@ -287,11 +303,21 @@ function addTransactionsSheet(
       },
     };
 
-    const amountCell = row.getCell(6);
+    const origCell = row.getCell(7);
+    origCell.numFmt = isUsd ? USD_NUM_FMT : IDR_NUM_FMT;
+    origCell.alignment = { vertical: "middle", horizontal: "right" };
+
+    const rateCell = row.getCell(8);
+    if (exRate !== null) {
+      rateCell.numFmt = IDR_NUM_FMT;
+    }
+    rateCell.alignment = { vertical: "middle", horizontal: "right" };
+
+    const amountCell = row.getCell(9);
     amountCell.numFmt = IDR_NUM_FMT;
     amountCell.alignment = { vertical: "middle", horizontal: "right" };
 
-    const impactCell = row.getCell(7);
+    const impactCell = row.getCell(10);
     impactCell.numFmt = IDR_NUM_FMT;
     impactCell.alignment = { vertical: "middle", horizontal: "right" };
     impactCell.font = {
@@ -310,7 +336,7 @@ function addTransactionsSheet(
   if (items.length > 0) {
     sheet.autoFilter = {
       from: { row: 1, column: 1 },
-      to: { row: items.length + 1, column: 8 },
+      to: { row: items.length + 1, column: 11 },
     };
 
     sheet.addRow([]);
@@ -322,14 +348,26 @@ function addTransactionsSheet(
     ];
 
     summaryRows.forEach(([label, value, color]) => {
-      const row = sheet.addRow(["", "", "", "", label, "", value, ""]);
+      const row = sheet.addRow([
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        label,
+        "",
+        value,
+        "",
+      ]);
       row.height = 22;
-      const labelCell = row.getCell(5);
+      const labelCell = row.getCell(8);
       labelCell.font = { bold: true, size: 10 };
       labelCell.fill = SUBHEADER_FILL;
       labelCell.border = THIN_BORDER;
 
-      const valueCell = row.getCell(7);
+      const valueCell = row.getCell(10);
       valueCell.numFmt = IDR_NUM_FMT;
       valueCell.font = { bold: true, size: 10, color: { argb: color } };
       valueCell.alignment = { vertical: "middle", horizontal: "right" };
