@@ -2,7 +2,13 @@ import { getSessionCookie } from "better-auth/cookies";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-const PROTECTED_PATHS = ["/", "/wallets", "/categories", "/transactions"];
+const PROTECTED_PATHS = [
+  "/",
+  "/wallets",
+  "/categories",
+  "/transactions",
+  "/settings",
+];
 const AUTH_PATHS = ["/login", "/register"];
 
 function matchesPath(pathname: string, targets: string[]): boolean {
@@ -36,6 +42,7 @@ export const config = {
     "/wallets/:path*",
     "/categories/:path*",
     "/transactions/:path*",
+    "/settings/:path*",
     "/login",
     "/register",
   ],

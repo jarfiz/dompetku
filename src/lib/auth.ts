@@ -13,6 +13,15 @@ export const auth = betterAuth({
     enabled: true,
     minPasswordLength: 8,
   },
+  user: {
+    changeEmail: {
+      enabled: true,
+      updateEmailWithoutVerification: true,
+    },
+    deleteUser: {
+      enabled: true,
+    },
+  },
   secret:
     process.env.BETTER_AUTH_SECRET ||
     "dev-only-placeholder-secret-change-in-production-32chars",
