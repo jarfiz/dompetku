@@ -1,0 +1,1 @@
+ALTER TABLE "wallets" ADD COLUMN "currency" "currency" DEFAULT 'IDR' NOT NULL;

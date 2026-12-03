@@ -108,6 +108,7 @@ export const wallets = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     type: walletTypeEnum("type").notNull(),
+    currency: currencyEnum("currency").notNull().default("IDR"),
     balance: numeric("balance", { precision: 15, scale: 2 })
       .notNull()
       .default("0.00"),
